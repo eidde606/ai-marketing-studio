@@ -1,4 +1,5 @@
 """Authenticated business creation and membership-filtered listing."""
+
 from uuid import uuid4
 from sqlalchemy.orm import Session
 
@@ -14,7 +15,9 @@ from .schemas import BusinessCreate, BusinessUpdate
 
 
 @rollback_on_failure
-def create_business(request: BusinessCreate, db: Session, *, principal: AuthenticatedPrincipal) -> Business:
+def create_business(
+    request: BusinessCreate, db: Session, *, principal: AuthenticatedPrincipal
+) -> Business:
     business = provision_business(request, db, principal=principal)
     Transactions(db).commit()
     Transactions(db).refresh(business)
@@ -31,20 +34,26 @@ def provision_business(
     actor = resolve_principal(db, principal)
     organization_id = None
     if not entitlement_service.is_operator(principal):
-        organization, _ = entitlement_service.prepare_workspace_activation(db, actor.user_id)
+        organization, _ = entitlement_service.prepare_workspace_activation(
+            db, actor.user_id
+        )
         organization_id = organization.id
     business = Business(
         id=str(uuid4()),
         customer_organization_id=organization_id,
         **request.model_dump(),
     )
-    membership = BusinessMembership(business_id=business.id, user_id=actor.user_id, role="owner", status="active")
+    membership = BusinessMembership(
+        business_id=business.id, user_id=actor.user_id, role="owner", status="active"
+    )
     repository.insert_business_and_owner(db, business, membership)
     resolve_principal(db, principal)
     return business
 
 
-def list_businesses(db: Session, *, principal: AuthenticatedPrincipal) -> list[Business]:
+def list_businesses(
+    db: Session, *, principal: AuthenticatedPrincipal
+) -> list[Business]:
     actor = resolve_principal(db, principal)
     return repository.list_for_principal(db, actor)
 
@@ -57,7 +66,9 @@ def update_business(
     *,
     principal: AuthenticatedPrincipal,
 ) -> Business:
-    context = require_permission(db, principal, business_id, Permission.EDIT_BUSINESS, lock=True)
+    context = require_permission(
+        db, principal, business_id, Permission.EDIT_BUSINESS, lock=True
+    )
     values = request.model_dump(exclude_unset=True)
     if "name" in values and (not values["name"] or not values["name"].strip()):
         raise ApplicationError(ErrorKind.INVALID_INPUT, "Business name is required")

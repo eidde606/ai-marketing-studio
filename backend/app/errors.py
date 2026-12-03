@@ -1,4 +1,5 @@
 """Transport-independent expected application failures."""
+
 from enum import Enum
 
 
@@ -28,7 +29,9 @@ class ErrorCode(Enum):
 
 
 class ApplicationError(Exception):
-    def __init__(self, kind: ErrorKind, detail: str, *, code: str | ErrorCode | None = None):
+    def __init__(
+        self, kind: ErrorKind, detail: str, *, code: str | ErrorCode | None = None
+    ):
         super().__init__(detail)
         self.kind = kind
         self.detail = detail

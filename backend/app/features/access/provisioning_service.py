@@ -1,4 +1,5 @@
 """One-time, manifest-bound provisioning for an empty tenant identity schema."""
+
 import os
 from uuid import uuid4
 
@@ -29,25 +30,36 @@ def provision_initial_owner(
         allowed_user_id = os.getenv("ALLOWED_USER_ID", "").strip()
         supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
         if not allowed_user_id or not supabase_url:
-            raise ApplicationError(ErrorKind.FORBIDDEN, "Application identity is not configured")
+            raise ApplicationError(
+                ErrorKind.FORBIDDEN, "Application identity is not configured"
+            )
         if (
             not business_ids
-            or any(not isinstance(value, str) or not value.strip() for value in business_ids)
+            or any(
+                not isinstance(value, str) or not value.strip()
+                for value in business_ids
+            )
             or len(set(business_ids)) != len(business_ids)
         ):
-            raise ApplicationError(ErrorKind.INVALID_INPUT, "A unique business manifest is required")
+            raise ApplicationError(
+                ErrorKind.INVALID_INPUT, "A unique business manifest is required"
+            )
 
         principal = Principal(
             issuer=f"{supabase_url}/auth/v1",
             subject=allowed_user_id,
         )
-        existing_business_ids = repository.lock_all_businesses_for_initial_provisioning(db)
+        existing_business_ids = repository.lock_all_businesses_for_initial_provisioning(
+            db
+        )
         if set(business_ids) != existing_business_ids:
             raise ApplicationError(
                 ErrorKind.CONFLICT,
                 "The approved business manifest does not match the existing businesses",
             )
-        if repository.has_application_users(db) or repository.has_business_memberships(db):
+        if repository.has_application_users(db) or repository.has_business_memberships(
+            db
+        ):
             raise ApplicationError(
                 ErrorKind.CONFLICT,
                 "Initial provisioning requires empty identity and membership tables",

@@ -27,19 +27,23 @@ def create_draft(engine):
         db.add(Business(id="business-1", name="Negocio de prueba"))
         principal = grant_test_owner(db, ["business-1"])
         grant_test_active_entitlement(
-            db, ["business-1"], owner_user_id=principal.user_id,
+            db,
+            ["business-1"],
+            owner_user_id=principal.user_id,
         )
         for asset_type, provider_asset_id in (
             ("avatar", "selected-avatar"),
             ("voice", "selected-voice"),
         ):
-            db.add(HeyGenAssetAccess(
-                asset_type=asset_type,
-                provider_asset_id=provider_asset_id,
-                access_scope="business_private",
-                business_id="business-1",
-                assigned_by_user_id=principal.user_id,
-            ))
+            db.add(
+                HeyGenAssetAccess(
+                    asset_type=asset_type,
+                    provider_asset_id=provider_asset_id,
+                    access_scope="business_private",
+                    business_id="business-1",
+                    assigned_by_user_id=principal.user_id,
+                )
+            )
         db.add(
             Draft(
                 id="draft-1",
@@ -63,7 +67,8 @@ def get_attempt(engine):
 
 
 def test_repeated_request_reuses_attempt_and_conflicting_payload_is_rejected(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Draft
@@ -107,7 +112,8 @@ def test_repeated_request_reuses_attempt_and_conflicting_payload_is_rejected(
 
 
 def test_membership_revocation_during_provider_call_prevents_result_persistence(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.auth import get_authenticated_principal, SUPABASE_ISSUER
     from app.features.access.principal import AuthenticatedPrincipal
@@ -133,7 +139,9 @@ def test_membership_revocation_during_provider_call_prevents_result_persistence(
         db.add(membership)
         db.commit()
         principal = AuthenticatedPrincipal(
-            SUPABASE_ISSUER, user.auth_subject, user.id,
+            SUPABASE_ISSUER,
+            user.auth_subject,
+            user.id,
         )
         membership_id = membership.id
 
@@ -159,7 +167,8 @@ def test_membership_revocation_during_provider_call_prevents_result_persistence(
 
 
 def test_membership_revocation_during_status_poll_prevents_result_persistence(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.auth import get_authenticated_principal, SUPABASE_ISSUER
     from app.features.access.principal import AuthenticatedPrincipal
@@ -193,7 +202,9 @@ def test_membership_revocation_during_status_poll_prevents_result_persistence(
         db.add(membership)
         db.commit()
         principal = AuthenticatedPrincipal(
-            SUPABASE_ISSUER, user.auth_subject, user.id,
+            SUPABASE_ISSUER,
+            user.auth_subject,
+            user.id,
         )
         membership_id = membership.id
 
@@ -240,7 +251,8 @@ def test_missing_generation_attempt_is_distinct_from_missing_draft(isolated_clie
 
 
 def test_same_request_during_submission_returns_reserved_attempt_without_resubmitting(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -266,7 +278,8 @@ def test_same_request_during_submission_returns_reserved_attempt_without_resubmi
 
 
 def test_ambiguous_timeout_keeps_attempt_blocked_after_idempotency_window(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -300,7 +313,8 @@ def test_ambiguous_timeout_keeps_attempt_blocked_after_idempotency_window(
 
 
 def test_safe_retry_before_window_reuses_exact_persisted_idempotency_key(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -330,7 +344,8 @@ def test_safe_retry_before_window_reuses_exact_persisted_idempotency_key(
 
 
 def test_heygen_409_in_flight_is_unknown_and_does_not_create_new_key(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.features.media.heygen_provider import HeyGenRequestInProgress
@@ -358,7 +373,8 @@ def test_heygen_409_in_flight_is_unknown_and_does_not_create_new_key(
 
 
 def test_provider_5xx_is_ambiguous_and_retains_attempt(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.features.media.heygen_provider import HeyGenProviderError
@@ -389,7 +405,9 @@ def test_provider_5xx_is_ambiguous_and_retains_attempt(
     ],
 )
 def test_potentially_billable_provider_errors_never_open_a_new_attempt(
-    isolated_client, monkeypatch, provider_error,
+    isolated_client,
+    monkeypatch,
+    provider_error,
 ):
     from app.features.media import generation_service
     from app.features.media.heygen_provider import HeyGenProviderError
@@ -422,7 +440,8 @@ def test_potentially_billable_provider_errors_never_open_a_new_attempt(
 
 
 def test_definitive_provider_failure_releases_attempt_only_for_explicit_new_request(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.features.media.heygen_provider import HeyGenProviderError
@@ -448,7 +467,8 @@ def test_definitive_provider_failure_releases_attempt_only_for_explicit_new_requ
 
 
 def test_terminal_attempt_does_not_transition_back_to_processing_or_unknown(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Draft, HeyGenGenerationAttempt
@@ -508,7 +528,8 @@ def test_terminal_attempt_does_not_transition_back_to_processing_or_unknown(
 
 
 def test_stale_status_response_cannot_overwrite_newer_terminal_state(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import HeyGenGenerationAttempt
@@ -574,7 +595,8 @@ def test_stale_status_response_cannot_overwrite_newer_terminal_state(
 
 
 def test_late_submission_response_cannot_regress_newer_terminal_state(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Draft, HeyGenGenerationAttempt
@@ -628,7 +650,8 @@ def test_late_submission_response_cannot_regress_newer_terminal_state(
 
 
 def test_status_recovers_persisted_attempt_and_stores_private_video(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Draft, HeyGenGenerationAttempt
@@ -686,7 +709,8 @@ def test_status_recovers_persisted_attempt_and_stores_private_video(
 
 
 def test_duplicate_completion_polling_uploads_video_only_once(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -732,7 +756,8 @@ def test_duplicate_completion_polling_uploads_video_only_once(
 
 
 def test_storage_failure_is_retried_without_new_generation_and_with_isolated_path(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -787,7 +812,8 @@ def test_storage_failure_is_retried_without_new_generation_and_with_isolated_pat
 
 
 def test_expired_signed_video_url_is_refetched_from_heygen(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -848,7 +874,8 @@ def test_expired_signed_video_url_is_refetched_from_heygen(
 
 
 def test_webhook_rejects_invalid_signature_without_persisting_delivery(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     import json
 
@@ -856,10 +883,12 @@ def test_webhook_rejects_invalid_signature_without_persisting_delivery(
     monkeypatch.setenv("HEYGEN_WEBHOOK_SECRET", "test-webhook-secret")
     response = client.post(
         "/webhooks/heygen",
-        content=json.dumps({
-            "event_type": "avatar_video.success",
-            "event_data": {"video_id": "provider-video-invalid"},
-        }),
+        content=json.dumps(
+            {
+                "event_type": "avatar_video.success",
+                "event_data": {"video_id": "provider-video-invalid"},
+            }
+        ),
         headers={"signature": "0" * 64, "content-type": "application/json"},
     )
 
@@ -871,7 +900,8 @@ def test_webhook_rejects_invalid_signature_without_persisting_delivery(
 
 
 def test_signed_webhook_is_deduplicated_and_uses_authoritative_provider_url(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     import hashlib
     import hmac
@@ -909,9 +939,7 @@ def test_signed_webhook_is_deduplicated_and_uses_authoritative_provider_url(
     monkeypatch.setattr(
         generation_service,
         "download_generated_video",
-        lambda url: (
-            provider_urls.append(url) or b"\x00\x00\x00\x18ftypisom"
-        ),
+        lambda url: provider_urls.append(url) or b"\x00\x00\x00\x18ftypisom",
     )
     monkeypatch.setattr(
         generation_service,
@@ -919,14 +947,16 @@ def test_signed_webhook_is_deduplicated_and_uses_authoritative_provider_url(
         lambda _video, _business, **kwargs: kwargs["storage_path"],
     )
 
-    raw_body = json.dumps({
-        "event_type": "avatar_video.success",
-        "event_data": {
-            "video_id": "provider-video-webhook",
-            "url": "https://attacker.example/fake.mp4",
-            "status": "failed",
-        },
-    }).encode()
+    raw_body = json.dumps(
+        {
+            "event_type": "avatar_video.success",
+            "event_data": {
+                "video_id": "provider-video-webhook",
+                "url": "https://attacker.example/fake.mp4",
+                "status": "failed",
+            },
+        }
+    ).encode()
     signature = hmac.new(
         b"test-webhook-secret",
         raw_body,
@@ -952,7 +982,8 @@ def test_signed_webhook_is_deduplicated_and_uses_authoritative_provider_url(
 
 
 def test_webhook_callback_id_recovers_attempt_missing_submission_response(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     import hashlib
     import hmac
@@ -1005,14 +1036,16 @@ def test_webhook_callback_id_recovers_attempt_missing_submission_response(
         "upload_marketing_video",
         lambda _video, _business, **kwargs: kwargs["storage_path"],
     )
-    raw_body = json.dumps({
-        "event_type": "avatar_video.success",
-        "event_data": {
-            "video_id": "provider-video-recovered",
-            "callback_id": attempt.id,
-            "url": "https://untrusted.example/ignored.mp4",
-        },
-    }).encode()
+    raw_body = json.dumps(
+        {
+            "event_type": "avatar_video.success",
+            "event_data": {
+                "video_id": "provider-video-recovered",
+                "callback_id": attempt.id,
+                "url": "https://untrusted.example/ignored.mp4",
+            },
+        }
+    ).encode()
     signature = hmac.new(
         b"test-webhook-secret",
         raw_body,
@@ -1038,7 +1071,8 @@ def test_webhook_callback_id_recovers_attempt_missing_submission_response(
 
 
 def test_authenticated_reconcile_resumes_persisted_callback_after_restart(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from sqlalchemy.orm import sessionmaker
 
@@ -1105,7 +1139,8 @@ def test_authenticated_reconcile_resumes_persisted_callback_after_restart(
 
 
 def test_concurrent_completion_claim_does_not_start_second_upload(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -1150,7 +1185,8 @@ def test_concurrent_completion_claim_does_not_start_second_upload(
 
 
 def test_attempt_and_status_are_scoped_to_account_business_and_draft(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app import main
     from app.auth import get_authenticated_principal
@@ -1166,18 +1202,26 @@ def test_attempt_and_status_are_scoped_to_account_business_and_draft(
     )
     created = client.post(GENERATION_PATH, json=REQUEST)
     assert created.status_code == 200
-    assert client.get(
-        "/businesses/another-business/drafts/draft-1/heygen-generation"
-    ).status_code == 404
-    assert client.get(
-        "/businesses/business-1/drafts/another-draft/heygen-generation"
-    ).status_code == 404
+    assert (
+        client.get(
+            "/businesses/another-business/drafts/draft-1/heygen-generation"
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            "/businesses/business-1/drafts/another-draft/heygen-generation"
+        ).status_code
+        == 404
+    )
 
     previous = main.app.dependency_overrides[get_authenticated_principal]
-    main.app.dependency_overrides[get_authenticated_principal] = lambda: AuthenticatedPrincipal(
-        "https://supabase.test.invalid/auth/v1",
-        "another-account",
-        "another-user-id",
+    main.app.dependency_overrides[get_authenticated_principal] = lambda: (
+        AuthenticatedPrincipal(
+            "https://supabase.test.invalid/auth/v1",
+            "another-account",
+            "another-user-id",
+        )
     )
     try:
         response = client.get(GENERATION_PATH)
@@ -1187,7 +1231,8 @@ def test_attempt_and_status_are_scoped_to_account_business_and_draft(
 
 
 def test_manual_upload_remains_available_but_is_blocked_while_attempt_is_unknown(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
 
@@ -1208,7 +1253,8 @@ def test_manual_upload_remains_available_but_is_blocked_while_attempt_is_unknown
 
 
 def test_manual_mp4_upload_still_completes_draft_without_generation_attempt(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import workflows_service
 
@@ -1389,9 +1435,7 @@ def test_video_downloader_validates_each_https_redirect(monkeypatch):
     monkeypatch.setattr(heygen_service.httpx, "Client", MockClient)
 
     with pytest.raises(ValueError, match="Untrusted"):
-        heygen_service.download_generated_video(
-            "https://files.heygen.ai/video.mp4"
-        )
+        heygen_service.download_generated_video("https://files.heygen.ai/video.mp4")
 
     assert requests == ["https://files.heygen.ai/video.mp4"]
 
@@ -1433,15 +1477,14 @@ def test_video_downloader_follows_valid_redirect_and_enforces_size_limit(monkeyp
                         request=request,
                     )
                 )
-            return MockStream(
-                httpx.Response(200, content=video_bytes, request=request)
-            )
+            return MockStream(httpx.Response(200, content=video_bytes, request=request))
 
     monkeypatch.setattr(heygen_service.httpx, "Client", MockClient)
 
-    assert heygen_service.download_generated_video(
-        "https://files.heygen.ai/redirect.mp4"
-    ) == video_bytes
+    assert (
+        heygen_service.download_generated_video("https://files.heygen.ai/redirect.mp4")
+        == video_bytes
+    )
     assert requests == [
         "https://files.heygen.ai/redirect.mp4",
         "https://resource.heygen.ai/video.mp4",
@@ -1460,9 +1503,7 @@ def test_video_downloader_follows_valid_redirect_and_enforces_size_limit(monkeyp
 
     monkeypatch.setattr(heygen_service.httpx, "Client", OversizedClient)
     with pytest.raises(ValueError, match="100 MB"):
-        heygen_service.download_generated_video(
-            "https://files.heygen.ai/oversized.mp4"
-        )
+        heygen_service.download_generated_video("https://files.heygen.ai/oversized.mp4")
 
 
 def test_storage_service_uploads_generated_video_to_stable_private_path(monkeypatch):
@@ -1529,39 +1570,64 @@ def completed_provider(isolated_client, monkeypatch):
 
     monkeypatch.setattr(service, "generate_video", generate)
     assert client.post(GENERATION_PATH, json=REQUEST).status_code == 200
-    monkeypatch.setattr(service, "get_video_status", lambda video_id: {
-        "id": video_id, "status": "completed",
-        "video_url": "https://files.heygen.ai/race.mp4",
-    })
+    monkeypatch.setattr(
+        service,
+        "get_video_status",
+        lambda video_id: {
+            "id": video_id,
+            "status": "completed",
+            "video_url": "https://files.heygen.ai/race.mp4",
+        },
+    )
     monkeypatch.setattr(service, "download_generated_video", lambda _url: b"mp4")
-    monkeypatch.setattr(service, "upload_marketing_video",
-                        lambda _bytes, _business, **kw: kw["storage_path"])
+    monkeypatch.setattr(
+        service,
+        "upload_marketing_video",
+        lambda _bytes, _business, **kw: kw["storage_path"],
+    )
     yield client, engine, service
     assert len(submissions) == 1
 
 
 @pytest.mark.parametrize("phase", ["provider", "download", "upload"])
-@pytest.mark.parametrize("changes", [
-    {"status": "approved"}, {"status": "rejected"}, {"status": "published"},
-    {"deleted_at": datetime(2026, 1, 1, tzinfo=timezone.utc)},
-    {"facebook_publish_status": "publishing"},
-    {"tiktok_publish_status": "published"},
-    {"published_at": datetime(2026, 1, 1, tzinfo=timezone.utc)},
-    {"video_generation_id": "replacement-job"},
-    {"video_url": "businesses/business-1/replacement.mp4", "video_status": "completed"},
-    {"media_type": "image", "image_url": "replacement.png"},
-    {"video_status": "not_started"},
-    {"image_status": "generating"},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"status": "approved"},
+        {"status": "rejected"},
+        {"status": "published"},
+        {"deleted_at": datetime(2026, 1, 1, tzinfo=timezone.utc)},
+        {"facebook_publish_status": "publishing"},
+        {"tiktok_publish_status": "published"},
+        {"published_at": datetime(2026, 1, 1, tzinfo=timezone.utc)},
+        {"video_generation_id": "replacement-job"},
+        {
+            "video_url": "businesses/business-1/replacement.mp4",
+            "video_status": "completed",
+        },
+        {"media_type": "image", "image_url": "replacement.png"},
+        {"video_status": "not_started"},
+        {"image_status": "generating"},
+    ],
+)
 def test_completion_preserves_ineligible_draft(
-    completed_provider, monkeypatch, phase, changes,
+    completed_provider,
+    monkeypatch,
+    phase,
+    changes,
 ):
     from app.models import Draft
 
     client, engine, service = completed_provider
     snapshots = []
-    fields = ("status", "media_type", "video_url", "video_status",
-              "video_generation_id", "image_url")
+    fields = (
+        "status",
+        "media_type",
+        "video_url",
+        "video_status",
+        "video_generation_id",
+        "image_url",
+    )
 
     def change_draft():
         with Session(engine) as db:
@@ -1580,12 +1646,14 @@ def test_completion_preserves_ineligible_draft(
 
         monkeypatch.setattr(service, "get_video_status", status)
     elif phase == "download":
+
         def download(_url):
             change_draft()
             return b"mp4"
 
         monkeypatch.setattr(service, "download_generated_video", download)
     else:
+
         def upload(_bytes, _business, **kwargs):
             change_draft()
             return kwargs["storage_path"]
@@ -1603,7 +1671,9 @@ def test_completion_preserves_ineligible_draft(
 
 @pytest.mark.parametrize("old_worker_fails", [False, True])
 def test_expired_worker_cannot_overwrite_successor_or_regress_state(
-    completed_provider, monkeypatch, old_worker_fails,
+    completed_provider,
+    monkeypatch,
+    old_worker_fails,
 ):
     from app.models import Draft
 
@@ -1646,7 +1716,8 @@ def test_expired_worker_cannot_overwrite_successor_or_regress_state(
 
 
 def test_expired_completion_without_successor_requires_fresh_claim(
-    completed_provider, monkeypatch,
+    completed_provider,
+    monkeypatch,
 ):
     from app.models import Draft
 
@@ -1677,11 +1748,17 @@ def test_completion_cannot_attach_superseded_attempt(completed_provider, monkeyp
     def download(_url):
         with Session(engine) as db:
             original = db.scalar(select(HeyGenGenerationAttempt))
-            values = {column.name: getattr(original, column.name)
-                      for column in HeyGenGenerationAttempt.__table__.columns}
-            values.update(id="new-attempt", idempotency_key="new-key",
-                          provider_video_id="new-video", status="FAILED",
-                          created_at=original.created_at + timedelta(seconds=1))
+            values = {
+                column.name: getattr(original, column.name)
+                for column in HeyGenGenerationAttempt.__table__.columns
+            }
+            values.update(
+                id="new-attempt",
+                idempotency_key="new-key",
+                provider_video_id="new-video",
+                status="FAILED",
+                created_at=original.created_at + timedelta(seconds=1),
+            )
             db.add(HeyGenGenerationAttempt(**values))
             db.commit()
         return b"mp4"
@@ -1691,9 +1768,13 @@ def test_completion_cannot_attach_superseded_attempt(completed_provider, monkeyp
     assert result.json()["storage_status"] == "FAILED"
     with Session(engine) as db:
         assert db.get(Draft, "draft-1").video_url is None
+
+
 @pytest.mark.parametrize("first", ["image", "video"])
 def test_media_reservations_block_other_provider_while_first_is_pending(
-    isolated_client, monkeypatch, first,
+    isolated_client,
+    monkeypatch,
+    first,
 ):
     """Overlap requests during provider I/O, after reservation commit."""
     from app.features.media import generation_service
@@ -1718,7 +1799,11 @@ def test_media_reservations_block_other_provider_while_first_is_pending(
         blocked.append(client.post("/drafts/draft-1/generate-image").status_code)
         return {"video_id": "exclusive-video"}
 
-    monkeypatch.setattr(workflows_service, "get_marketing_image_url", lambda *_args, **_kw: "https://storage.test/signed-image")
+    monkeypatch.setattr(
+        workflows_service,
+        "get_marketing_image_url",
+        lambda *_args, **_kw: "https://storage.test/signed-image",
+    )
     monkeypatch.setattr(workflows_service, "generate_marketing_image", image_provider)
     monkeypatch.setattr(generation_service, "generate_video", video_provider)
     if first == "image":
@@ -1733,12 +1818,17 @@ def test_media_reservations_block_other_provider_while_first_is_pending(
         assert calls == ["video"]
 
 
-@pytest.mark.parametrize("video_status", ["generating", "uploading", "needs_review", "completed"])
+@pytest.mark.parametrize(
+    "video_status", ["generating", "uploading", "needs_review", "completed"]
+)
 def test_image_generation_rejects_reserved_or_stored_video(
-    isolated_client, monkeypatch, video_status,
+    isolated_client,
+    monkeypatch,
+    video_status,
 ):
     from app.features.media import workflows_service
     from app.models import Draft
+
     client, engine = isolated_client
     create_draft(engine)
     with Session(engine) as db:
@@ -1746,8 +1836,10 @@ def test_image_generation_rejects_reserved_or_stored_video(
         draft.image_prompt = "Una imagen"
         draft.video_status = video_status
         db.commit()
+
     def forbidden(**_kwargs):
         pytest.fail("Conflicting paid image generation")
+
     monkeypatch.setattr(workflows_service, "generate_marketing_image", forbidden)
     assert client.post("/drafts/draft-1/generate-image").status_code == 409
 
@@ -1755,37 +1847,62 @@ def test_image_generation_rejects_reserved_or_stored_video(
 @pytest.mark.parametrize("provider_error", ["offline", "missing"])
 @pytest.mark.parametrize("action", ["read", "reconcile"])
 def test_stored_video_restores_without_provider(
-    completed_provider, monkeypatch, provider_error, action,
+    completed_provider,
+    monkeypatch,
+    provider_error,
+    action,
 ):
     client, engine, service = completed_provider
     assert client.get(GENERATION_PATH).json()["storage_status"] == "STORED"
     from unittest.mock import Mock
-    error = httpx.ConnectError("offline") if provider_error == "offline" else httpx.HTTPStatusError(
-        "missing", request=httpx.Request("GET", "https://api.heygen.com/v3/videos/mock"),
-        response=httpx.Response(404),
+
+    error = (
+        httpx.ConnectError("offline")
+        if provider_error == "offline"
+        else httpx.HTTPStatusError(
+            "missing",
+            request=httpx.Request("GET", "https://api.heygen.com/v3/videos/mock"),
+            response=httpx.Response(404),
+        )
     )
     provider = Mock(side_effect=error)
     monkeypatch.setattr(service, "get_video_status", provider)
-    response = client.get(GENERATION_PATH) if action == "read" else client.post(f"{GENERATION_PATH}/reconcile")
+    response = (
+        client.get(GENERATION_PATH)
+        if action == "read"
+        else client.post(f"{GENERATION_PATH}/reconcile")
+    )
     assert response.status_code == 200
     assert response.json()["status"] == "COMPLETED"
     assert response.json()["storage_status"] == "STORED"
     provider.assert_not_called()
-    assert client.get("/businesses/other/drafts/draft-1/heygen-generation").status_code == 404
+    assert (
+        client.get("/businesses/other/drafts/draft-1/heygen-generation").status_code
+        == 404
+    )
 
 
-def test_stored_video_does_not_bypass_application_membership(completed_provider, monkeypatch):
+def test_stored_video_does_not_bypass_application_membership(
+    completed_provider, monkeypatch
+):
     from app.main import app
     from app.auth import get_authenticated_principal
     from app.features.access.principal import AuthenticatedPrincipal
+
     client, _engine, service = completed_provider
     assert client.get(GENERATION_PATH).json()["storage_status"] == "STORED"
-    monkeypatch.setattr(service, "get_video_status", lambda _id: pytest.fail("Provider must not be called"))
+    monkeypatch.setattr(
+        service,
+        "get_video_status",
+        lambda _id: pytest.fail("Provider must not be called"),
+    )
     previous = app.dependency_overrides[get_authenticated_principal]
-    app.dependency_overrides[get_authenticated_principal] = lambda: AuthenticatedPrincipal(
-        "https://supabase.test.invalid/auth/v1",
-        "other-user",
-        "other-user-id",
+    app.dependency_overrides[get_authenticated_principal] = lambda: (
+        AuthenticatedPrincipal(
+            "https://supabase.test.invalid/auth/v1",
+            "other-user",
+            "other-user-id",
+        )
     )
     try:
         assert client.get(GENERATION_PATH).status_code == 404

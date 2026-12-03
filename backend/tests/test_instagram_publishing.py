@@ -81,9 +81,7 @@ def instagram_case(isolated_client, monkeypatch):
         "create": AsyncMock(return_value="container-id"),
         "status": AsyncMock(return_value="FINISHED"),
         "publish": AsyncMock(return_value="instagram-media-id"),
-        "permalink": AsyncMock(
-            return_value="https://www.instagram.com/p/test-post/"
-        ),
+        "permalink": AsyncMock(return_value="https://www.instagram.com/p/test-post/"),
     }
     monkeypatch.setattr(
         "app.features.instagram.publishing_service.decrypt_token",
@@ -154,9 +152,7 @@ def test_approved_jpeg_publishes_and_persists_instagram_only(instagram_case):
         "https://media.example.com/signed-image.jpg",
         "An approved caption",
     )
-    case.calls["status"].assert_awaited_once_with(
-        "container-id", "mock-access-token"
-    )
+    case.calls["status"].assert_awaited_once_with("container-id", "mock-access-token")
     case.calls["publish"].assert_awaited_once_with(
         "test-instagram-id", "container-id", "mock-access-token"
     )
@@ -176,8 +172,14 @@ def test_approved_jpeg_publishes_and_persists_instagram_only(instagram_case):
     "change, expected_detail",
     [
         ("pending", "Only approved content can be published"),
-        ("permission", "Instagram publishing permission is missing. Reconnect Instagram"),
-        ("expired", "Instagram authorization expired. Reconnect Instagram before publishing"),
+        (
+            "permission",
+            "Instagram publishing permission is missing. Reconnect Instagram",
+        ),
+        (
+            "expired",
+            "Instagram authorization expired. Reconnect Instagram before publishing",
+        ),
     ],
 )
 def test_approval_permission_and_expiry_are_checked_before_provider(
@@ -275,9 +277,7 @@ def test_other_tenant_draft_is_not_found(instagram_case):
         db.commit()
         other_draft_id = other_draft.id
 
-    response = case.client.post(
-        f"/drafts/{other_draft_id}/publish-instagram"
-    )
+    response = case.client.post(f"/drafts/{other_draft_id}/publish-instagram")
 
     assert response.status_code == 404
     case.calls["create"].assert_not_awaited()
@@ -301,9 +301,9 @@ def test_instagram_connection_cannot_use_another_tenants_facebook_page(
                 connection_status="connected",
             )
         )
-        db.get(InstagramConnection, case.business_id).facebook_page_id = (
-            "other-tenant-page"
-        )
+        db.get(
+            InstagramConnection, case.business_id
+        ).facebook_page_id = "other-tenant-page"
         db.commit()
 
     response = case.client.post(case.url)
@@ -405,9 +405,7 @@ def test_meta_credential_and_permission_errors_update_connection_safely(
     )
 
     case = instagram_case
-    case.calls["create"].side_effect = InstagramPublishingProviderError(
-        400, error_code
-    )
+    case.calls["create"].side_effect = InstagramPublishingProviderError(400, error_code)
 
     response = case.client.post(case.url)
 
@@ -506,7 +504,5 @@ def test_graph_adapter_uses_authorization_header_and_never_puts_token_in_url(
     assert url == f"{provider.GRAPH_API_URL}/instagram-account/media"
     assert "mock-private-access-token" not in url
     assert kwargs["params"] is None
-    assert kwargs["headers"]["Authorization"].endswith(
-        "mock-private-access-token"
-    )
+    assert kwargs["headers"]["Authorization"].endswith("mock-private-access-token")
     assert kwargs["data"]["image_url"] == "https://media.example.com/signed.jpg"

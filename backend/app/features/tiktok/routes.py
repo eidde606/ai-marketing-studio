@@ -1,4 +1,5 @@
 """TikTok OAuth HTTP endpoints."""
+
 import os
 
 from fastapi import APIRouter, Depends

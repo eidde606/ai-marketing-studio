@@ -47,7 +47,7 @@ class ContactSubmission(BaseModel):
             raise ValueError("Email address is invalid")
         try:
             parsed = Address(addr_spec=value)
-        except (ValueError, HeaderParseError):
+        except ValueError, HeaderParseError:
             raise ValueError("Email address is invalid") from None
         if parsed.addr_spec != value:
             raise ValueError("Email address is invalid")
@@ -57,8 +57,7 @@ class ContactSubmission(BaseModel):
     @classmethod
     def validate_message(cls, value: str) -> str:
         if any(
-            (ord(character) < 32 and character not in "\n\r\t")
-            or ord(character) == 127
+            (ord(character) < 32 and character not in "\n\r\t") or ord(character) == 127
             for character in value
         ):
             raise ValueError("Message contains invalid control characters")

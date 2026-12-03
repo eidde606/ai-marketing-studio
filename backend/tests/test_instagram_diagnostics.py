@@ -1,7 +1,5 @@
 import asyncio
 
-import pytest
-
 from app.features.instagram import diagnostics
 
 
@@ -32,7 +30,7 @@ def test_diagnostics_require_explicit_flag_and_local_development_target(monkeypa
 
 
 def test_diagnostics_inspect_callback_token_and_fully_paginate_pages(
-        monkeypatch,
+    monkeypatch,
 ):
     token = "callback-token-for-test"
     app_id = "test-app-id"
@@ -77,11 +75,13 @@ def test_diagnostics_inspect_callback_token_and_fully_paginate_pages(
             },
         },
         "me/accounts:next": {
-            "data": [{
-                "id": authorized_page_id,
-                "name": "Another ignored page name",
-                "tasks": ["CREATE_CONTENT", "MANAGE", "unsafe task"],
-            }],
+            "data": [
+                {
+                    "id": authorized_page_id,
+                    "name": "Another ignored page name",
+                    "tasks": ["CREATE_CONTENT", "MANAGE", "unsafe task"],
+                }
+            ],
             "paging": {},
         },
     }
@@ -111,9 +111,7 @@ def test_diagnostics_inspect_callback_token_and_fully_paginate_pages(
             if endpoint == "debug_token":
                 key = "debug_token"
                 assert params == {"input_token": token}
-                assert headers == {
-                    "Authorization": f"Bearer {app_id}|{app_secret}"
-                }
+                assert headers == {"Authorization": f"Bearer {app_id}|{app_secret}"}
             elif endpoint == "permissions":
                 key = "me/permissions"
                 assert headers == {"Authorization": f"Bearer {token}"}
@@ -163,7 +161,10 @@ def test_diagnostics_inspect_callback_token_and_fully_paginate_pages(
         "errors": [],
     }
     assert [call[0] for call in calls] == [
-        "debug_token", "permissions", "accounts", "accounts",
+        "debug_token",
+        "permissions",
+        "accounts",
+        "accounts",
     ]
     assert calls[2][1] == {"fields": "id,name,tasks", "limit": 100}
     assert calls[3][1] == {
@@ -179,7 +180,7 @@ def test_diagnostics_inspect_callback_token_and_fully_paginate_pages(
 
 
 def test_diagnostic_api_errors_are_categorized_without_raw_messages(
-        monkeypatch,
+    monkeypatch,
 ):
     token = "sensitive-callback-token"
     app_secret = "sensitive-app-secret"
@@ -207,7 +208,6 @@ def test_diagnostic_api_errors_are_categorized_without_raw_messages(
             return None
 
         async def get(self, url, *, params=None, headers=None):
-            endpoint = url.rsplit("/", 1)[-1]
             return FakeResponse(
                 400,
                 {"error": {"code": 190, "message": raw_message}},
@@ -242,12 +242,18 @@ def test_diagnostic_api_errors_are_categorized_without_raw_messages(
         },
     ]
     safe_result = repr(result)
-    for sensitive_value in (token, app_secret, raw_message, "private-code", "private-state"):
+    for sensitive_value in (
+        token,
+        app_secret,
+        raw_message,
+        "private-code",
+        "private-state",
+    ):
         assert sensitive_value not in safe_result
 
 
 def test_invalid_token_app_mismatch_and_malformed_permission_data_are_reported(
-        monkeypatch,
+    monkeypatch,
 ):
     class FakeResponse:
         status_code = 200
@@ -272,14 +278,16 @@ def test_invalid_token_app_mismatch_and_malformed_permission_data_are_reported(
         async def get(self, url, *, params=None, headers=None):
             endpoint = url.rsplit("/", 1)[-1]
             if endpoint == "debug_token":
-                return FakeResponse({
-                    "data": {
-                        "is_valid": False,
-                        "app_id": "different-app",
-                        "type": "PAGE",
-                        "scopes": ["pages_show_list"],
+                return FakeResponse(
+                    {
+                        "data": {
+                            "is_valid": False,
+                            "app_id": "different-app",
+                            "type": "PAGE",
+                            "scopes": ["pages_show_list"],
+                        }
                     }
-                })
+                )
             if endpoint == "permissions":
                 return FakeResponse({"data": "malformed"})
             return FakeResponse({"data": [], "paging": {}})
@@ -301,7 +309,9 @@ def test_invalid_token_app_mismatch_and_malformed_permission_data_are_reported(
     assert result["debug_scopes"] == ["pages_show_list"]
     assert result["permissions"] == []
     assert result["page_list_complete"] is True
-    assert result["errors"] == [{
-        "endpoint": "me/permissions",
-        "category": "data_missing",
-    }]
+    assert result["errors"] == [
+        {
+            "endpoint": "me/permissions",
+            "category": "data_missing",
+        }
+    ]

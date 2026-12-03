@@ -31,11 +31,15 @@ def get_facebook_page(db: Session, business_id: str) -> SocialAccount | None:
     )
 
 
-def get_facebook_page_scoped(db: Session, context: TenantAccess) -> SocialAccount | None:
-    return db.scalar(tenant.selection(SocialAccount, context).where(
-        SocialAccount.platform == "facebook",
-        SocialAccount.connection_status == "connected",
-    ))
+def get_facebook_page_scoped(
+    db: Session, context: TenantAccess
+) -> SocialAccount | None:
+    return db.scalar(
+        tenant.selection(SocialAccount, context).where(
+            SocialAccount.platform == "facebook",
+            SocialAccount.connection_status == "connected",
+        )
+    )
 
 
 def get_page_account_scoped(
@@ -53,14 +57,18 @@ def get_page_account_scoped(
 
 
 def get_connected_facebook_pages_scoped(db: Session, context: TenantAccess):
-    return db.scalars(tenant.page(
-        tenant.selection(SocialAccount, context).where(
-            SocialAccount.platform == "facebook",
-            SocialAccount.connection_status == "connected",
-        ).order_by(SocialAccount.id),
-        limit=2,
-        offset=0,
-    )).all()
+    return db.scalars(
+        tenant.page(
+            tenant.selection(SocialAccount, context)
+            .where(
+                SocialAccount.platform == "facebook",
+                SocialAccount.connection_status == "connected",
+            )
+            .order_by(SocialAccount.id),
+            limit=2,
+            offset=0,
+        )
+    ).all()
 
 
 def create_oauth_state(
@@ -84,19 +92,20 @@ def create_oauth_state(
 
 
 def oauth_state_identity(db: Session, state_hash: str, now: datetime):
-    return db.execute(select(
-        InstagramOAuthState.business_id, InstagramOAuthState.user_id,
-        InstagramOAuthState.facebook_page_id,
-    ).where(
-        InstagramOAuthState.state_hash == state_hash,
-        InstagramOAuthState.expires_at > now,
-    )).one_or_none()
+    return db.execute(
+        select(
+            InstagramOAuthState.business_id,
+            InstagramOAuthState.user_id,
+            InstagramOAuthState.facebook_page_id,
+        ).where(
+            InstagramOAuthState.state_hash == state_hash,
+            InstagramOAuthState.expires_at > now,
+        )
+    ).one_or_none()
 
 
 def consume_oauth_state(db: Session, state_hash: str, now: datetime):
-    result = db.execute(
-        _consume_oauth_state_statement(state_hash, now)
-    )
+    result = db.execute(_consume_oauth_state_statement(state_hash, now))
     row = result.first()
     return row
 
@@ -136,16 +145,15 @@ def _consume_oauth_state_statement(state_hash, now):
     )
 
 
-
-
 def get_connection_scoped(db: Session, context: TenantAccess):
     return tenant.get(db, context, InstagramConnection, tenant.business_id(context))
 
 
 def get_publish_connection_scoped(db: Session, context: TenantAccess):
     return db.scalar(
-        tenant.selection(InstagramConnection, context)
-        .execution_options(populate_existing=True)
+        tenant.selection(InstagramConnection, context).execution_options(
+            populate_existing=True
+        )
     )
 
 
@@ -154,19 +162,22 @@ def claim_publication_scoped(
     context: TenantAccess,
     draft_id: str,
 ) -> bool:
-    return db.execute(
-        update(Draft)
-        .where(
-            tenant.predicate(Draft, context),
-            Draft.id == draft_id,
-            Draft.deleted_at.is_(None),
-            Draft.status == "approved",
-            Draft.instagram_publish_status.in_(("not_published", "failed")),
-            Draft.instagram_media_id.is_(None),
-        )
-        .values(instagram_publish_status="publishing")
-        .returning(Draft.id)
-    ).scalar_one_or_none() is not None
+    return (
+        db.execute(
+            update(Draft)
+            .where(
+                tenant.predicate(Draft, context),
+                Draft.id == draft_id,
+                Draft.deleted_at.is_(None),
+                Draft.status == "approved",
+                Draft.instagram_publish_status.in_(("not_published", "failed")),
+                Draft.instagram_media_id.is_(None),
+            )
+            .values(instagram_publish_status="publishing")
+            .returning(Draft.id)
+        ).scalar_one_or_none()
+        is not None
+    )
 
 
 def save_claimed_publication_scoped(
@@ -187,19 +198,29 @@ def save_claimed_publication_scoped(
         not values
         or not set(values) <= allowed
         or values.get("instagram_publish_status")
-        not in {None, "not_published", "publishing", "published", "failed", "needs_review"}
+        not in {
+            None,
+            "not_published",
+            "publishing",
+            "published",
+            "failed",
+            "needs_review",
+        }
     ):
         raise ValueError("Unsupported Instagram publication fields")
-    return db.execute(
-        update(Draft)
-        .where(
-            tenant.predicate(Draft, context),
-            Draft.id == draft_id,
-            Draft.instagram_publish_status == expected_status,
-        )
-        .values(**values)
-        .returning(Draft.id)
-    ).scalar_one_or_none() is not None
+    return (
+        db.execute(
+            update(Draft)
+            .where(
+                tenant.predicate(Draft, context),
+                Draft.id == draft_id,
+                Draft.instagram_publish_status == expected_status,
+            )
+            .values(**values)
+            .returning(Draft.id)
+        ).scalar_one_or_none()
+        is not None
+    )
 
 
 def save_publication_permalink_scoped(
@@ -210,49 +231,84 @@ def save_publication_permalink_scoped(
     media_id: str,
     permalink: str,
 ) -> bool:
-    return db.execute(
-        update(Draft)
-        .where(
-            tenant.predicate(Draft, context),
-            Draft.id == draft_id,
-            Draft.instagram_publish_status == "published",
-            Draft.instagram_media_id == media_id,
-            Draft.instagram_permalink.is_(None),
-        )
-        .values(instagram_permalink=permalink)
-        .returning(Draft.id)
-    ).scalar_one_or_none() is not None
+    return (
+        db.execute(
+            update(Draft)
+            .where(
+                tenant.predicate(Draft, context),
+                Draft.id == draft_id,
+                Draft.instagram_publish_status == "published",
+                Draft.instagram_media_id == media_id,
+                Draft.instagram_permalink.is_(None),
+            )
+            .values(instagram_permalink=permalink)
+            .returning(Draft.id)
+        ).scalar_one_or_none()
+        is not None
+    )
 
 
 def update_connection_scoped(db: Session, context: TenantAccess, values: dict) -> bool:
-    allowed = {"instagram_account_id", "username", "facebook_page_id", "encrypted_access_token",
-               "token_expires_at", "granted_permissions", "status", "last_error", "updated_at"}
+    allowed = {
+        "instagram_account_id",
+        "username",
+        "facebook_page_id",
+        "encrypted_access_token",
+        "token_expires_at",
+        "granted_permissions",
+        "status",
+        "last_error",
+        "updated_at",
+    }
     if not values or not set(values) <= allowed:
         raise ValueError("Unsupported connection fields")
-    statement = update(InstagramConnection).where(tenant.predicate(InstagramConnection, context))
+    statement = update(InstagramConnection).where(
+        tenant.predicate(InstagramConnection, context)
+    )
     if values.get("facebook_page_id") is not None:
-        statement = statement.where(select(SocialAccount.id).where(
-            tenant.predicate(SocialAccount, context), SocialAccount.platform == "facebook",
-            SocialAccount.platform_account_id == values["facebook_page_id"],
-        ).exists())
-    return db.execute(statement.values(**values).returning(InstagramConnection.business_id))\
-        .scalar_one_or_none() is not None
+        statement = statement.where(
+            select(SocialAccount.id)
+            .where(
+                tenant.predicate(SocialAccount, context),
+                SocialAccount.platform == "facebook",
+                SocialAccount.platform_account_id == values["facebook_page_id"],
+            )
+            .exists()
+        )
+    return (
+        db.execute(
+            statement.values(**values).returning(InstagramConnection.business_id)
+        ).scalar_one_or_none()
+        is not None
+    )
 
 
-def consume_oauth_state_scoped(db: Session, context: TenantAccess, state_hash: str,
-                               initiator_subject: str, now: datetime):
-    return db.execute(_consume_oauth_state_statement(state_hash, now).where(
-        tenant.predicate(InstagramOAuthState, context), InstagramOAuthState.user_id == initiator_subject,
-    )).first()
+def consume_oauth_state_scoped(
+    db: Session,
+    context: TenantAccess,
+    state_hash: str,
+    initiator_subject: str,
+    now: datetime,
+):
+    return db.execute(
+        _consume_oauth_state_statement(state_hash, now).where(
+            tenant.predicate(InstagramOAuthState, context),
+            InstagramOAuthState.user_id == initiator_subject,
+        )
+    ).first()
 
 
-def add_connection_scoped(db: Session, context: TenantAccess, record: InstagramConnection):
+def add_connection_scoped(
+    db: Session, context: TenantAccess, record: InstagramConnection
+):
     if not isinstance(record, InstagramConnection):
         raise TypeError("Expected InstagramConnection")
     return tenant.insert_record(db, context, record)
 
 
-def add_oauth_state_scoped(db: Session, context: TenantAccess, record: InstagramOAuthState):
+def add_oauth_state_scoped(
+    db: Session, context: TenantAccess, record: InstagramOAuthState
+):
     if not isinstance(record, InstagramOAuthState):
         raise TypeError("Expected InstagramOAuthState")
     return tenant.insert_record(db, context, record)

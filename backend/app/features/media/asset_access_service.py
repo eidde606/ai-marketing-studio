@@ -1,4 +1,5 @@
 """Application authorization for HeyGen assets."""
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,10 +23,17 @@ def assign_private_asset(
     provider_asset_id: str,
 ) -> dict[str, str]:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_HEYGEN_ASSETS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_HEYGEN_ASSETS,
+        lock=True,
     )
     existing = repository.heygen_asset_accessible_scoped(
-        db, context, asset_type, provider_asset_id,
+        db,
+        context,
+        asset_type,
+        provider_asset_id,
     )
     if existing is not None:
         if (
@@ -40,7 +48,11 @@ def assign_private_asset(
 
     try:
         repository.assign_private_heygen_asset_scoped(
-            db, context, principal.user_id, asset_type, provider_asset_id,
+            db,
+            context,
+            principal.user_id,
+            asset_type,
+            provider_asset_id,
         )
         Transactions(db).commit()
     except ValueError as exc:
@@ -63,10 +75,17 @@ def remove_private_asset(
     provider_asset_id: str,
 ) -> None:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_HEYGEN_ASSETS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_HEYGEN_ASSETS,
+        lock=True,
     )
     if not repository.remove_private_heygen_asset_scoped(
-        db, context, asset_type, provider_asset_id,
+        db,
+        context,
+        asset_type,
+        provider_asset_id,
     ):
         Transactions(db).rollback()
         raise _failure(ErrorKind.NOT_FOUND, "Assigned video asset not found")
@@ -83,12 +102,22 @@ def require_generation_assets(
     lock: bool = False,
 ):
     context = access.require_permission(
-        db, principal, business_id, Permission.GENERATE_MEDIA, lock=lock,
+        db,
+        principal,
+        business_id,
+        Permission.GENERATE_MEDIA,
+        lock=lock,
     )
     for asset_type, asset_id in (("avatar", avatar_id), ("voice", voice_id)):
-        if repository.heygen_asset_accessible_scoped(
-            db, context, asset_type, asset_id,
-        ) is None:
+        if (
+            repository.heygen_asset_accessible_scoped(
+                db,
+                context,
+                asset_type,
+                asset_id,
+            )
+            is None
+        ):
             raise _failure(
                 ErrorKind.FORBIDDEN,
                 f"The selected video {asset_type} is not available to this business",
@@ -106,13 +135,20 @@ def list_accessible_asset_ids(
     context = None
     if access_scope == "business_private":
         if business_id is None:
-            raise _failure(ErrorKind.INVALID_INPUT, "business_id is required for private assets")
+            raise _failure(
+                ErrorKind.INVALID_INPUT, "business_id is required for private assets"
+            )
         context = access.require_permission(
-            db, principal, business_id, Permission.READ,
+            db,
+            principal,
+            business_id,
+            Permission.READ,
         )
     if access_scope == "business_private":
         return repository.list_business_private_heygen_asset_ids_scoped(
-            db, context, asset_type,
+            db,
+            context,
+            asset_type,
         )
     return repository.list_platform_stock_heygen_asset_ids(db, asset_type)
 
@@ -129,7 +165,11 @@ def list_avatar_assets(
 ) -> dict:
     scope = "business_private" if ownership == "private" else "platform_stock"
     allowed_ids = list_accessible_asset_ids(
-        db, principal, business_id, "avatar", scope,
+        db,
+        principal,
+        business_id,
+        "avatar",
+        scope,
     )
     page = provider_service.avatar_looks(
         avatar_type=avatar_type,
@@ -137,9 +177,7 @@ def list_avatar_assets(
         limit=limit,
         token=token,
     )
-    page["data"] = [
-        item for item in page["data"] if item.get("id") in allowed_ids
-    ]
+    page["data"] = [item for item in page["data"] if item.get("id") in allowed_ids]
     return page
 
 
@@ -154,7 +192,11 @@ def list_voice_assets(
 ) -> dict:
     scope = "business_private" if voice_type == "private" else "platform_stock"
     allowed_ids = list_accessible_asset_ids(
-        db, principal, business_id, "voice", scope,
+        db,
+        principal,
+        business_id,
+        "voice",
+        scope,
     )
     page = provider_service.voices(
         voice_type=voice_type,
@@ -168,24 +210,36 @@ def list_voice_assets(
 
 
 def list_platform_stock_avatars(
-    db: Session, principal: AuthenticatedPrincipal,
+    db: Session,
+    principal: AuthenticatedPrincipal,
 ) -> list:
     allowed_ids = list_accessible_asset_ids(
-        db, principal, None, "avatar", "platform_stock",
+        db,
+        principal,
+        None,
+        "avatar",
+        "platform_stock",
     )
     return [
-        item for item in provider_service.legacy_avatar_looks()
+        item
+        for item in provider_service.legacy_avatar_looks()
         if item.get("id") in allowed_ids
     ]
 
 
 def list_platform_stock_voices(
-    db: Session, principal: AuthenticatedPrincipal,
+    db: Session,
+    principal: AuthenticatedPrincipal,
 ) -> list:
     allowed_ids = list_accessible_asset_ids(
-        db, principal, None, "voice", "platform_stock",
+        db,
+        principal,
+        None,
+        "voice",
+        "platform_stock",
     )
     return [
-        item for item in provider_service.legacy_voices()
+        item
+        for item in provider_service.legacy_voices()
         if item.get("voice_id") in allowed_ids
     ]

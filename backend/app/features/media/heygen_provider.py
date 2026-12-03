@@ -1,4 +1,5 @@
 """HeyGen HTTP adapter for assets and video lifecycle operations."""
+
 import os
 import time
 from urllib.parse import urljoin, urlparse
@@ -10,12 +11,14 @@ from app.environment import load_application_environment
 load_application_environment(".env")
 
 HEYGEN_API_URL = "https://api.heygen.com"
-HEYGEN_VIDEO_HOSTS = frozenset({
-    "files.heygen.ai",
-    "resource.heygen.ai",
-    "files2.heygen.ai",
-    "resource2.heygen.ai",
-})
+HEYGEN_VIDEO_HOSTS = frozenset(
+    {
+        "files.heygen.ai",
+        "resource.heygen.ai",
+        "files2.heygen.ai",
+        "resource2.heygen.ai",
+    }
+)
 MAX_GENERATED_VIDEO_SIZE = 100 * 1024 * 1024
 MAX_GENERATED_VIDEO_DOWNLOAD_SECONDS = 300
 

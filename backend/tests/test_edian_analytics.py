@@ -28,7 +28,9 @@ def _business_with_published_posts(engine, *, limit=25, post_count=1):
         db.flush()
         principal = grant_test_owner(db, [business.id])
         entitlement = grant_test_active_entitlement(
-            db, [business.id], owner_user_id=principal.user_id,
+            db,
+            [business.id],
+            owner_user_id=principal.user_id,
         )
         entitlement.limits = {
             **entitlement.limits,
@@ -64,12 +66,15 @@ def _mock_facebook(monkeypatch, response=None):
         "app.features.analytics.service.decrypt_token",
         lambda _token: "test-access-token",
     )
-    insights = AsyncMock(return_value=response or {
-        "reactions": {"summary": {"total_count": 8}},
-        "comments": {"summary": {"total_count": 3}},
-        "shares": {"count": 2},
-        "permalink_url": "https://facebook.test/post",
-    })
+    insights = AsyncMock(
+        return_value=response
+        or {
+            "reactions": {"summary": {"total_count": 8}},
+            "comments": {"summary": {"total_count": 3}},
+            "shares": {"count": 2},
+            "permalink_url": "https://facebook.test/post",
+        }
+    )
     monkeypatch.setattr(
         "app.features.analytics.service.get_post_insights",
         insights,
@@ -85,11 +90,13 @@ def _request(client, business_id, key="edian-key-1", locale="en"):
 
 
 def test_edian_uses_only_returned_facebook_metrics_and_bounds_sample(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(
-        engine, post_count=12,
+        engine,
+        post_count=12,
     )
     insights = _mock_facebook(
         monkeypatch,
@@ -99,10 +106,12 @@ def test_edian_uses_only_returned_facebook_metrics_and_bounds_sample(
             "shares": {},
         },
     )
-    interpret = Mock(return_value={
-        "summary": "Facebook returned 8 reactions and no comments for the sample.",
-        "recommendations": ["Try a different post format."],
-    })
+    interpret = Mock(
+        return_value={
+            "summary": "Facebook returned 8 reactions and no comments for the sample.",
+            "recommendations": ["Try a different post format."],
+        }
+    )
     monkeypatch.setattr(
         "app.features.analytics.edian_provider.interpret_metrics",
         interpret,
@@ -152,7 +161,8 @@ def test_edian_uses_only_returned_facebook_metrics_and_bounds_sample(
 
 
 def test_edian_empty_and_unavailable_metrics_do_not_call_openai(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     empty_business, _ = _business_with_published_posts(engine, post_count=0)
@@ -174,15 +184,17 @@ def test_edian_empty_and_unavailable_metrics_do_not_call_openai(
     assert interpret.call_count == 0
 
     with Session(engine) as db:
-        db.add(Draft(
-            business_id=empty_business,
-            title="Published post",
-            caption="Published caption",
-            platform="facebook",
-            status="approved",
-            facebook_publish_status="published",
-            facebook_post_id="page-1_post-1",
-        ))
+        db.add(
+            Draft(
+                business_id=empty_business,
+                title="Published post",
+                caption="Published caption",
+                platform="facebook",
+                status="approved",
+                facebook_publish_status="published",
+                facebook_post_id="page-1_post-1",
+            )
+        )
         db.commit()
     unavailable = _request(client, empty_business, "edian-no-metrics")
     assert unavailable.status_code == 200
@@ -194,7 +206,8 @@ def test_edian_empty_and_unavailable_metrics_do_not_call_openai(
 
 
 def test_edian_tenant_isolation_rejects_an_unassigned_business(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     with Session(engine) as db:
@@ -217,7 +230,8 @@ def test_edian_tenant_isolation_rejects_an_unassigned_business(
 
 
 def test_edian_denies_missing_entitlement_and_exhausted_quota_before_openai(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine, limit=0)
@@ -250,15 +264,18 @@ def test_edian_denies_missing_entitlement_and_exhausted_quota_before_openai(
 
 
 def test_edian_idempotency_and_unchanged_data_are_deduplicated(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine)
     insights = _mock_facebook(monkeypatch)
-    interpret = Mock(return_value={
-        "summary": "Facebook engagement metrics are available.",
-        "recommendations": ["Compare another post when its metrics are available."],
-    })
+    interpret = Mock(
+        return_value={
+            "summary": "Facebook engagement metrics are available.",
+            "recommendations": ["Compare another post when its metrics are available."],
+        }
+    )
     monkeypatch.setattr(
         "app.features.analytics.edian_provider.interpret_metrics",
         interpret,
@@ -274,16 +291,20 @@ def test_edian_idempotency_and_unchanged_data_are_deduplicated(
     assert interpret.call_count == 1
     assert insights.await_count == 2
     with Session(engine) as db:
-        reservations = db.scalars(select(AIUsageReservation).where(
-            AIUsageReservation.metric == "edian_analysis",
-        )).all()
+        reservations = db.scalars(
+            select(AIUsageReservation).where(
+                AIUsageReservation.metric == "edian_analysis",
+            )
+        ).all()
         assert len(reservations) == 1
         assert reservations[0].status == "succeeded"
         assert len(db.scalars(select(EdianAnalysis)).all()) == 1
 
 
 def test_edian_requires_idempotency_key_and_finalizes_provider_failures(
-    isolated_client, monkeypatch, caplog,
+    isolated_client,
+    monkeypatch,
+    caplog,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine)
@@ -311,7 +332,9 @@ def test_edian_requires_idempotency_key_and_finalizes_provider_failures(
 
 
 def test_edian_bad_request_refunds_quota_and_retry_counts_success_once(
-    isolated_client, monkeypatch, caplog,
+    isolated_client,
+    monkeypatch,
+    caplog,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine)
@@ -330,13 +353,15 @@ def test_edian_bad_request_refunds_quota_and_retry_counts_success_once(
             "code": "invalid_value",
         },
     )
-    interpret = Mock(side_effect=[
-        bad_request,
-        {
-            "summary": "Facebook engagement was observed.",
-            "recommendations": ["Review the post format."],
-        },
-    ])
+    interpret = Mock(
+        side_effect=[
+            bad_request,
+            {
+                "summary": "Facebook engagement was observed.",
+                "recommendations": ["Review the post format."],
+            },
+        ]
+    )
     monkeypatch.setattr(
         "app.features.analytics.edian_provider.interpret_metrics",
         interpret,
@@ -382,7 +407,9 @@ def test_edian_bad_request_refunds_quota_and_retry_counts_success_once(
 
 @pytest.mark.parametrize("failure", ["timeout", "connection"])
 def test_edian_ambiguous_provider_failures_remain_uncertain(
-    isolated_client, monkeypatch, failure,
+    isolated_client,
+    monkeypatch,
+    failure,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine)
@@ -411,7 +438,8 @@ def test_edian_ambiguous_provider_failures_remain_uncertain(
 
 
 def test_edian_concurrent_unchanged_data_has_only_one_provider_call(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = _business_with_published_posts(engine)
@@ -435,7 +463,10 @@ def test_edian_concurrent_unchanged_data_has_only_one_provider_call(
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         first = executor.submit(
-            _request, client, business_id, "edian-concurrent-1",
+            _request,
+            client,
+            business_id,
+            "edian-concurrent-1",
         )
         assert started.wait(timeout=5)
         second = _request(client, business_id, "edian-concurrent-2")

@@ -1,4 +1,5 @@
 """HTTP endpoints; keep paths, authorization and response contracts unchanged."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -81,7 +82,9 @@ def update_campaign(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.update_campaign(business_id, campaign_id, request, db, principal=principal)
+        return service.update_campaign(
+            business_id, campaign_id, request, db, principal=principal
+        )
     except ApplicationError as exc:
         if exc.kind is ErrorKind.NOT_FOUND and exc.detail == "Business not found":
             raise HTTPException(404, "Negocio no encontrado.") from exc
@@ -98,7 +101,9 @@ def delete_campaign(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.delete_campaign(business_id, campaign_id, db, principal=principal)
+        return service.delete_campaign(
+            business_id, campaign_id, db, principal=principal
+        )
     except ApplicationError as exc:
         if exc.kind is ErrorKind.NOT_FOUND and exc.detail == "Business not found":
             raise HTTPException(404, "Negocio no encontrado.") from exc
@@ -116,7 +121,9 @@ def associate_draft(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.change_association(db, business_id, campaign_id, draft_id, True, principal=principal)
+        return service.change_association(
+            db, business_id, campaign_id, draft_id, True, principal=principal
+        )
     except ApplicationError as exc:
         if exc.kind is ErrorKind.NOT_FOUND and exc.detail == "Business not found":
             raise HTTPException(404, "Negocio no encontrado.") from exc
@@ -134,7 +141,9 @@ def disassociate_draft(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.change_association(db, business_id, campaign_id, draft_id, False, principal=principal)
+        return service.change_association(
+            db, business_id, campaign_id, draft_id, False, principal=principal
+        )
     except ApplicationError as exc:
         if exc.kind is ErrorKind.NOT_FOUND and exc.detail == "Business not found":
             raise HTTPException(404, "Negocio no encontrado.") from exc

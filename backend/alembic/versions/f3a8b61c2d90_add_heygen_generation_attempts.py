@@ -3,6 +3,7 @@
 Revision ID: f3a8b61c2d90
 Revises: e7b2c6d901af
 """
+
 from alembic import op
 import sqlalchemy as sa
 
@@ -71,12 +72,8 @@ def upgrade() -> None:
         "heygen_generation_attempts",
         ["draft_id"],
         unique=True,
-        postgresql_where=sa.text(
-            "status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"
-        ),
-        sqlite_where=sa.text(
-            "status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"
-        ),
+        postgresql_where=sa.text("status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"),
+        sqlite_where=sa.text("status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"),
     )
 
 

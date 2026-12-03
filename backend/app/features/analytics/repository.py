@@ -1,15 +1,20 @@
 """Persistence queries used by analytics workflows."""
+
 from sqlalchemy.orm import Session
 
 from app.features.access.principal import TenantAccess
 from app.models import EdianAnalysis, SocialAccount
 from app.persistence import tenant
-from app.features.drafts.repository import get_draft_scoped
+from app.features.drafts.repository import get_draft_scoped  # noqa: F401
 
 
 def get_connected_facebook_account_scoped(db: Session, context: TenantAccess):
-    return db.scalar(tenant.selection(SocialAccount, context).where(
-        SocialAccount.platform == "facebook", SocialAccount.connection_status == "connected"))
+    return db.scalar(
+        tenant.selection(SocialAccount, context).where(
+            SocialAccount.platform == "facebook",
+            SocialAccount.connection_status == "connected",
+        )
+    )
 
 
 def edian_analysis_scoped(

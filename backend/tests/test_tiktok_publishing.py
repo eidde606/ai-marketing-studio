@@ -57,7 +57,9 @@ def tiktok_case(isolated_client, monkeypatch):
         "app.features.tiktok.service.get_valid_access_token",
         AsyncMock(return_value="access-token"),
     )
-    creator_info = AsyncMock(return_value={"privacy_level_options": ["PUBLIC_TO_EVERYONE"]})
+    creator_info = AsyncMock(
+        return_value={"privacy_level_options": ["PUBLIC_TO_EVERYONE"]}
+    )
     publisher = AsyncMock(return_value={"publish_id": "publish-id"})
     status_lookup = AsyncMock(return_value={"status": "PROCESSING_UPLOAD"})
     monkeypatch.setattr(
@@ -148,7 +150,10 @@ def test_tiktok_provider_calls_send_bearer_tokens_only_to_api_host(monkeypatch):
     from app.features.tiktok import publishing_provider
 
     responses = [
-        {"error": {"code": "ok"}, "data": {"privacy_level_options": ["PUBLIC_TO_EVERYONE"]}},
+        {
+            "error": {"code": "ok"},
+            "data": {"privacy_level_options": ["PUBLIC_TO_EVERYONE"]},
+        },
         {"error": {"code": "ok"}, "data": {"publish_id": "pull-publish"}},
         {
             "error": {"code": "ok"},
@@ -237,7 +242,8 @@ def test_tiktok_provider_calls_send_bearer_tokens_only_to_api_host(monkeypatch):
 
 
 def test_tiktok_video_submission_timeout_requires_review_and_blocks_retry(
-    tiktok_case, caplog,
+    tiktok_case,
+    caplog,
 ):
     case = tiktok_case
     case.publisher.side_effect = httpx.ReadTimeout("submission outcome unknown")
@@ -295,9 +301,13 @@ def test_tiktok_direct_publishing_is_disabled_without_explicit_approval(
 
     assert creator_info.status_code == 503
     assert publication.status_code == 503
-    assert creator_info.json() == publication.json() == {
-        "detail": "TikTok direct publishing requires provider approval",
-    }
+    assert (
+        creator_info.json()
+        == publication.json()
+        == {
+            "detail": "TikTok direct publishing requires provider approval",
+        }
+    )
     assert read_draft(case).tiktok_publish_status == "not_published"
     case.creator_info.assert_not_awaited()
     case.publisher.assert_not_awaited()
@@ -388,8 +398,7 @@ def test_tiktok_photo_publishing_remains_disabled_before_claim(tiktok_case):
     assert response.status_code == 409
     assert response.json() == {
         "detail": (
-            "TikTok photo publishing requires a verified media URL; "
-            "not configured yet"
+            "TikTok photo publishing requires a verified media URL; not configured yet"
         ),
     }
     assert read_draft(case).tiktok_publish_status == "not_published"
@@ -400,8 +409,11 @@ def test_tiktok_photo_publishing_remains_disabled_before_claim(tiktok_case):
     ("video_bytes", "expected_status", "expected_detail"),
     [
         (b"not an mp4", 400, "Invalid MP4 video"),
-        (b"\x00\x00\x00\x18ftyp" + b"x" * (MIN_VIDEO_SIZE - 9), 409,
-         "Video must be 5–64 MiB for current TikTok uploader"),
+        (
+            b"\x00\x00\x00\x18ftyp" + b"x" * (MIN_VIDEO_SIZE - 9),
+            409,
+            "Video must be 5–64 MiB for current TikTok uploader",
+        ),
         (b"\x00\x00\x00\x18ftyp" + b"x" * (MIN_VIDEO_SIZE + 1), 200, None),
     ],
 )
@@ -509,9 +521,7 @@ def test_tiktok_verification_maps_provider_status(
     )
     draft = read_draft(case)
     assert draft.tiktok_publish_status == expected_saved_status
-    assert (draft.published_at is not None) is (
-        result["status"] == "PUBLISH_COMPLETE"
-    )
+    assert (draft.published_at is not None) is (result["status"] == "PUBLISH_COMPLETE")
 
 
 def test_tiktok_verification_requires_publication_and_connected_account(tiktok_case):
@@ -575,9 +585,13 @@ def test_tiktok_publishing_and_verification_require_authentication(tiktok_case):
 def test_tiktok_member_cannot_publish_or_refresh_credentials(tiktok_case, monkeypatch):
     case = tiktok_case
     with Session(case.engine) as db:
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=case.business_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=case.business_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
 

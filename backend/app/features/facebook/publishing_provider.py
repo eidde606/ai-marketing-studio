@@ -1,4 +1,5 @@
 """Facebook publishing and analytics provider adapter."""
+
 import httpx
 import logging
 import re
@@ -11,7 +12,7 @@ GRAPH_API_URL = "https://graph.facebook.com/v26.0"
 def _provider_error_fields(response: httpx.Response) -> tuple[str | None, str | None]:
     try:
         body = response.json()
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         body = {}
     error = body.get("error", {}) if isinstance(body, dict) else {}
     if not isinstance(error, dict):
@@ -23,7 +24,8 @@ def _provider_error_fields(response: httpx.Response) -> tuple[str | None, str | 
         code = None
     provider_type = error.get("type")
     if not isinstance(provider_type, str) or not re.fullmatch(
-        r"[A-Za-z0-9_.-]{1,40}", provider_type,
+        r"[A-Za-z0-9_.-]{1,40}",
+        provider_type,
     ):
         provider_type = None
     return (str(code) if code is not None else None, provider_type)
@@ -41,9 +43,9 @@ def _metric_count(name: str, value: object) -> int | None:
 
 
 async def publish_text_post(
-        page_id: str,
-        access_token: str,
-        message: str,
+    page_id: str,
+    access_token: str,
+    message: str,
 ) -> dict:
     """Publish a text post to a Facebook Page."""
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -59,10 +61,10 @@ async def publish_text_post(
 
 
 async def publish_image_post(
-        page_id: str,
-        access_token: str,
-        message: str,
-        image_bytes: bytes,
+    page_id: str,
+    access_token: str,
+    message: str,
+    image_bytes: bytes,
 ) -> dict:
     """Publish a stored marketing image and caption together."""
     if not image_bytes:
@@ -92,10 +94,10 @@ async def publish_image_post(
 
 
 async def publish_video_post(
-        page_id: str,
-        access_token: str,
-        message: str,
-        video_url: str,
+    page_id: str,
+    access_token: str,
+    message: str,
+    video_url: str,
 ) -> dict:
     """Submit a privately stored MP4 to a Facebook Page."""
 
@@ -119,9 +121,9 @@ async def publish_video_post(
 
 
 async def get_post_insights(
-        post_id: str,
-        access_token: str,
-        media_type: str = "text",
+    post_id: str,
+    access_token: str,
+    media_type: str = "text",
 ) -> dict:
     """Retrieve Facebook engagement for posts and videos."""
 
@@ -185,17 +187,20 @@ async def get_post_insights(
                 }
 
             for field in (
-                    "reactions.limit(0).summary(true)",
-                    "comments.limit(0).summary(true)",
-                    "shares",
-                    "permalink_url",
+                "reactions.limit(0).summary(true)",
+                "comments.limit(0).summary(true)",
+                "shares",
+                "permalink_url",
             ):
                 result = await fetch(f"id,{field}")
                 issue = result.pop("_analytics_issue", None)
                 metric = (
-                    "reactions" if field.startswith("reactions")
-                    else "comments" if field.startswith("comments")
-                    else "shares" if field == "shares"
+                    "reactions"
+                    if field.startswith("reactions")
+                    else "comments"
+                    if field.startswith("comments")
+                    else "shares"
+                    if field == "shares"
                     else None
                 )
                 if issue == "reauthorization_required":
@@ -214,9 +219,7 @@ async def get_post_insights(
                         metric_status[metric] = "available"
 
             if authorization_status == "reauthorization_required":
-                metric_status = {
-                    name: "unavailable" for name in metric_status
-                }
+                metric_status = {name: "unavailable" for name in metric_status}
             return {
                 **data,
                 "post_status": "available",
@@ -235,9 +238,7 @@ async def get_post_insights(
         if issue in {"reauthorization_required", "permission_required"}:
             authorization_status = issue
             if issue == "permission_required":
-                metric_status = {
-                    name: issue for name in metric_status
-                }
+                metric_status = {name: issue for name in metric_status}
             return {
                 "id": post_id,
                 "post_status": "unverified",
@@ -253,8 +254,8 @@ async def get_post_insights(
             }
 
         for edge, key in (
-                ("likes", "reactions"),
-                ("comments", "comments"),
+            ("likes", "reactions"),
+            ("comments", "comments"),
         ):
             response = await client.get(
                 f"{GRAPH_API_URL}/{post_id}/{edge}",
@@ -340,8 +341,8 @@ async def get_post_insights(
 
 
 async def get_post_reach(
-        post_id: str,
-        access_token: str,
+    post_id: str,
+    access_token: str,
 ) -> dict:
     """Retrieve unique reach for a Facebook post, if available."""
 
@@ -359,8 +360,8 @@ async def get_post_reach(
 
 
 async def get_video_status(
-        video_id: str,
-        access_token: str,
+    video_id: str,
+    access_token: str,
 ) -> dict:
     """Check Facebook's processing and publishing status for a video."""
 

@@ -3,6 +3,7 @@
 Revision ID: b6d23e8a41c0
 Revises: a52d7f09c4b1
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -20,8 +21,10 @@ def upgrade() -> None:
         "instagram_oauth_states",
         sa.Column("state_hash", sa.String(length=64), primary_key=True),
         sa.Column(
-            "business_id", sa.String(length=36),
-            sa.ForeignKey("businesses.id"), nullable=False,
+            "business_id",
+            sa.String(length=36),
+            sa.ForeignKey("businesses.id"),
+            nullable=False,
         ),
         sa.Column("user_id", sa.String(length=36), nullable=False),
         sa.Column("facebook_page_id", sa.String(), nullable=False),
@@ -35,8 +38,10 @@ def upgrade() -> None:
     op.create_table(
         "instagram_connections",
         sa.Column(
-            "business_id", sa.String(length=36),
-            sa.ForeignKey("businesses.id"), primary_key=True,
+            "business_id",
+            sa.String(length=36),
+            sa.ForeignKey("businesses.id"),
+            primary_key=True,
         ),
         sa.Column("instagram_account_id", sa.String(), nullable=True),
         sa.Column("username", sa.String(), nullable=True),

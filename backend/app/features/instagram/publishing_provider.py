@@ -57,7 +57,7 @@ async def _request(
         )
     try:
         payload = response.json()
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         payload = None
     error_code = _error_code(payload)
     if response.is_error or error_code is not None:

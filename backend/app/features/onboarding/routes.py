@@ -1,4 +1,5 @@
 """Onboarding API boundaries."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -56,7 +57,10 @@ def update_tutorial(
 ):
     try:
         return service.update_tutorial_status(
-            db, principal, request.completed, current_step=request.current_step,
+            db,
+            principal,
+            request.completed,
+            current_step=request.current_step,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

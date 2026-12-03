@@ -23,7 +23,9 @@ def media_case(isolated_client):
         db.flush()
         principal = grant_test_owner(db, [business.id])
         grant_test_active_entitlement(
-            db, [business.id], owner_user_id=principal.user_id,
+            db,
+            [business.id],
+            owner_user_id=principal.user_id,
         )
         draft = Draft(
             business_id=business.id,
@@ -52,7 +54,8 @@ def saved_draft(case):
 def valid_png_bytes():
     output = BytesIO()
     Image.new("RGBA", (640, 480), (20, 120, 200, 255)).save(
-        output, format="PNG",
+        output,
+        format="PNG",
     )
     return output.getvalue()
 
@@ -60,7 +63,8 @@ def valid_png_bytes():
 def valid_jpeg_bytes():
     output = BytesIO()
     Image.new("RGB", (640, 480), (20, 120, 200)).save(
-        output, format="JPEG",
+        output,
+        format="JPEG",
     )
     return output.getvalue()
 
@@ -129,7 +133,9 @@ def test_manual_video_upload_saves_private_path_and_marks_complete(
 ):
     case = media_case
     upload = Mock(return_value=f"businesses/{case.business_id}/manual.mp4")
-    monkeypatch.setattr("app.features.media.workflows_service.upload_marketing_video", upload)
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.upload_marketing_video", upload
+    )
     content = b"private mp4 bytes"
 
     response = case.client.post(
@@ -158,7 +164,9 @@ def test_manual_video_upload_rejects_invalid_type_and_existing_video(
 ):
     case = media_case
     upload = Mock(return_value="unused")
-    monkeypatch.setattr("app.features.media.workflows_service.upload_marketing_video", upload)
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.upload_marketing_video", upload
+    )
 
     wrong_type = case.client.post(
         f"/drafts/{case.draft_id}/upload-video",
@@ -353,9 +361,7 @@ def test_manual_image_upload_cannot_cross_tenant(media_case, monkeypatch):
         db.commit()
 
     previous = app.dependency_overrides[get_authenticated_principal]
-    app.dependency_overrides[get_authenticated_principal] = (
-        lambda: other_principal
-    )
+    app.dependency_overrides[get_authenticated_principal] = lambda: other_principal
     upload = Mock()
     monkeypatch.setattr(
         "app.features.media.workflows_service.upload_marketing_image",
@@ -455,9 +461,7 @@ def test_reusable_images_are_tenant_scoped_and_attach_as_jpeg(
     assert reused.json()["image_status"] == "completed"
     assert stored["content_type"] == "image/jpeg"
     assert stored["image_bytes"].startswith(b"\xff\xd8\xff")
-    assert saved_draft(case).image_url == (
-        f"businesses/{case.business_id}/reused.jpg"
-    )
+    assert saved_draft(case).image_url == (f"businesses/{case.business_id}/reused.jpg")
     with Session(case.engine) as db:
         assert db.get(Draft, source_id).image_url.endswith("/source.png")
 
@@ -517,7 +521,9 @@ def test_video_preview_only_returns_signed_url_for_valid_private_path(
         draft.video_url = f"businesses/{case.business_id}/manual.mp4"
         db.commit()
     sign = Mock(return_value="https://storage.test.invalid/signed-video")
-    monkeypatch.setattr("app.features.media.workflows_service.get_marketing_image_url", sign)
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.get_marketing_image_url", sign
+    )
 
     response = case.client.get(f"/drafts/{case.draft_id}/video-preview")
 
@@ -605,8 +611,12 @@ def test_active_customer_image_generation_is_disabled_before_provider_call(
     case = media_case
     generate = Mock()
     sign = Mock()
-    monkeypatch.setattr("app.features.media.workflows_service.generate_marketing_image", generate)
-    monkeypatch.setattr("app.features.media.workflows_service.get_marketing_image_url", sign)
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.generate_marketing_image", generate
+    )
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.get_marketing_image_url", sign
+    )
 
     response = case.client.post(f"/drafts/{case.draft_id}/generate-image")
 
@@ -623,7 +633,8 @@ def test_active_customer_image_generation_is_disabled_before_provider_call(
 
 
 def test_member_cannot_bypass_image_generation_disable(
-    media_case, monkeypatch,
+    media_case,
+    monkeypatch,
 ):
     from app.auth import SUPABASE_ISSUER, get_authenticated_principal
     from app.features.access.principal import AuthenticatedPrincipal
@@ -648,7 +659,9 @@ def test_member_cannot_bypass_image_generation_disable(
         db.commit()
         membership_id = membership.id
         principal = AuthenticatedPrincipal(
-            SUPABASE_ISSUER, user.auth_subject, user.id,
+            SUPABASE_ISSUER,
+            user.auth_subject,
+            user.id,
         )
 
     previous = app.dependency_overrides[get_authenticated_principal]
@@ -705,7 +718,9 @@ def test_image_generation_rejects_existing_video_operation(
         db.get(Draft, case.draft_id).video_status = "generating"
         db.commit()
     generate = Mock()
-    monkeypatch.setattr("app.features.media.workflows_service.generate_marketing_image", generate)
+    monkeypatch.setattr(
+        "app.features.media.workflows_service.generate_marketing_image", generate
+    )
 
     response = case.client.post(f"/drafts/{case.draft_id}/generate-image")
 
@@ -749,7 +764,8 @@ def image_revision_case(media_case, monkeypatch):
 
 
 def test_active_customer_image_revision_is_disabled_before_provider_calls(
-    image_revision_case, monkeypatch,
+    image_revision_case,
+    monkeypatch,
 ):
     case = image_revision_case
     download = Mock()
@@ -860,12 +876,14 @@ def test_revision_list_is_draft_scoped_and_instructions_trimmed(
 ):
     case = image_revision_case
     with Session(case.engine) as db:
-        db.add(ImageRevision(
-            draft_id=case.draft_id,
-            original_image_path=f"businesses/{case.business_id}/original.png",
-            instructions="More contrast",
-            status="ready",
-        ))
+        db.add(
+            ImageRevision(
+                draft_id=case.draft_id,
+                original_image_path=f"businesses/{case.business_id}/original.png",
+                instructions="More contrast",
+                status="ready",
+            )
+        )
         db.commit()
     listing = case.client.get(f"/drafts/{case.draft_id}/image-revisions")
     assert listing.status_code == 200

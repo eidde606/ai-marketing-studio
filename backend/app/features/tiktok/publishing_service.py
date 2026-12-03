@@ -1,4 +1,5 @@
 """TikTok publishing settings, video submission and verification workflows."""
+
 import logging
 import os
 from datetime import datetime, timezone
@@ -39,7 +40,10 @@ async def get_creator_settings(
     principal: AuthenticatedPrincipal,
 ) -> dict:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
     )
     _require_direct_publishing_enabled()
     draft = repository.get_draft_scoped(db, context, draft_id)
@@ -59,7 +63,7 @@ async def get_creator_settings(
         result = await publishing_provider.get_creator_info(access_token)
         access.require_draft_permission(db, principal, draft_id, Permission.PUBLISH)
         return result
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         raise _failure(
             ErrorKind.UPSTREAM_FAILURE,
             "Unable to retrieve TikTok publishing settings",
@@ -74,7 +78,10 @@ async def publish_video(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
     )
     _require_direct_publishing_enabled()
     draft = repository.get_draft_scoped(db, context, draft_id)
@@ -87,7 +94,9 @@ async def publish_video(
         )
 
     account = repository.get_connected_account_scoped(
-        db, context, request.account_id,
+        db,
+        context,
+        request.account_id,
     )
     if account is None:
         raise _failure(ErrorKind.CONFLICT, "Connect TikTok first")
@@ -114,11 +123,7 @@ async def publish_video(
 
     try:
         bucket = os.environ["SUPABASE_STORAGE_BUCKET"]
-        video_bytes = (
-            get_storage_client()
-            .storage.from_(bucket)
-            .download(storage_path)
-        )
+        video_bytes = get_storage_client().storage.from_(bucket).download(storage_path)
     except Exception as exc:
         raise _failure(
             ErrorKind.UPSTREAM_FAILURE,
@@ -155,7 +160,11 @@ async def publish_video(
 
     transactions = Transactions(db)
     context = access.require_permission(
-        db, principal, draft.business_id, Permission.PUBLISH, lock=True,
+        db,
+        principal,
+        draft.business_id,
+        Permission.PUBLISH,
+        lock=True,
     )
     entitlement_service.assert_publishing_allowed(db, draft.business_id)
     if not repository.claim_publication_scoped(db, context, draft_id, account.id):
@@ -168,7 +177,11 @@ async def publish_video(
 
     try:
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
+            include_deleted=True,
         )
     except ApplicationError:
         transactions.rollback()
@@ -192,7 +205,9 @@ async def publish_video(
     except Exception as exc:
         transactions.rollback()
         repository.save_claimed_publication_scoped(
-            db, context, draft_id,
+            db,
+            context,
+            draft_id,
             expected_status="publishing",
             values={"tiktok_publish_status": "needs_review"},
         )
@@ -206,7 +221,9 @@ async def publish_video(
             "TikTok publishing outcome requires review",
         ) from exc
     if not repository.save_claimed_publication_scoped(
-        db, context, draft_id,
+        db,
+        context,
+        draft_id,
         expected_status="publishing",
         values={
             "tiktok_publish_id": publish_id,
@@ -214,7 +231,9 @@ async def publish_video(
         },
     ):
         transactions.rollback()
-        raise _failure(ErrorKind.CONFLICT, "TikTok publication claim is no longer active")
+        raise _failure(
+            ErrorKind.CONFLICT, "TikTok publication claim is no longer active"
+        )
     transactions.commit()
     access.require_draft_permission(db, principal, draft_id, Permission.PUBLISH)
     return {"status": "processing", "tiktok_publish_id": publish_id}
@@ -227,10 +246,17 @@ async def verify_publication(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str | None]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
+        include_deleted=True,
     )
     draft = repository.get_draft_scoped(
-        db, context, draft_id, include_deleted=True,
+        db,
+        context,
+        draft_id,
+        include_deleted=True,
     )
     if draft is None:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
@@ -241,7 +267,9 @@ async def verify_publication(
         )
 
     account = repository.get_connected_account_scoped(
-        db, context, draft.tiktok_account_id,
+        db,
+        context,
+        draft.tiktok_account_id,
     )
     if account is None:
         raise _failure(ErrorKind.CONFLICT, "TikTok is not connected")
@@ -254,13 +282,17 @@ async def verify_publication(
 
     try:
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
+            include_deleted=True,
         )
         result = await publishing_provider.get_tiktok_publish_status(
             access_token=access_token,
             publish_id=draft.tiktok_publish_id,
         )
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         raise _failure(
             ErrorKind.UPSTREAM_FAILURE,
             "Unable to verify TikTok publication",
@@ -269,26 +301,43 @@ async def verify_publication(
     status = result.get("status")
     if status == "PUBLISH_COMPLETE":
         if not repository.save_claimed_publication_scoped(
-            db, context, draft_id,
+            db,
+            context,
+            draft_id,
             expected_status="needs_review",
             values={
                 "tiktok_publish_status": "published",
                 "published_at": datetime.now(timezone.utc),
             },
         ):
-            raise _failure(ErrorKind.CONFLICT, "TikTok publication is no longer awaiting verification")
+            raise _failure(
+                ErrorKind.CONFLICT,
+                "TikTok publication is no longer awaiting verification",
+            )
         Transactions(db).commit()
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
+            include_deleted=True,
         )
         return {"status": "published"}
     if status == "FAILED":
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
+            include_deleted=True,
         )
         return {"status": "failed"}
     access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
+        include_deleted=True,
     )
     return {
         "status": "processing",

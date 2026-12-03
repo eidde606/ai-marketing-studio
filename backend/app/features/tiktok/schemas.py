@@ -1,4 +1,5 @@
 """TikTok publication request schemas."""
+
 from pydantic import BaseModel, Field
 
 

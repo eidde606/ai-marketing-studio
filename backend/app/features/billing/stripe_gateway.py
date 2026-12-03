@@ -1,4 +1,5 @@
 """Minimal Stripe API adapter; credentials remain server-side and test-mode only."""
+
 from urllib.parse import urlparse
 
 import httpx
@@ -63,7 +64,9 @@ def monthly_plan_details() -> dict[str, str | None]:
     import os
 
     return {
-        "plan_name": os.getenv("STRIPE_MONTHLY_PLAN_NAME", "Monthly subscription").strip()
+        "plan_name": os.getenv(
+            "STRIPE_MONTHLY_PLAN_NAME", "Monthly subscription"
+        ).strip()
         or "Monthly subscription",
         "price_display": os.getenv("STRIPE_MONTHLY_PRICE_DISPLAY", "").strip() or None,
     }

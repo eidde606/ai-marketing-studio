@@ -1,4 +1,5 @@
 """Authorization queries always refresh state; no commits or policy here."""
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,9 @@ def active_user_id(db: Session, principal: Principal) -> str | None:
     )
 
 
-def active_membership(db: Session, principal: Principal, business_id: str, *, lock=False):
+def active_membership(
+    db: Session, principal: Principal, business_id: str, *, lock=False
+):
     statement = (
         select(User.id, BusinessMembership.id, BusinessMembership.role)
         .join(BusinessMembership, BusinessMembership.user_id == User.id)
@@ -45,12 +48,22 @@ def visible_draft_business(
 ):
     """Resolve an ID-only route through active membership, never unrestricted Draft.get."""
     from app.models import Draft
-    statement = select(Draft.business_id).join(
-        BusinessMembership, BusinessMembership.business_id == Draft.business_id,
-    ).join(User, User.id == BusinessMembership.user_id).where(
-        Draft.id == draft_id, User.id == principal.user_id,
-        User.auth_issuer == principal.issuer, User.auth_subject == principal.subject,
-        User.status == "active", BusinessMembership.status == "active",
+
+    statement = (
+        select(Draft.business_id)
+        .join(
+            BusinessMembership,
+            BusinessMembership.business_id == Draft.business_id,
+        )
+        .join(User, User.id == BusinessMembership.user_id)
+        .where(
+            Draft.id == draft_id,
+            User.id == principal.user_id,
+            User.auth_issuer == principal.issuer,
+            User.auth_subject == principal.subject,
+            User.status == "active",
+            BusinessMembership.status == "active",
+        )
     )
     if not include_deleted:
         statement = statement.where(Draft.deleted_at.is_(None))
@@ -59,13 +72,15 @@ def visible_draft_business(
 
 def lock_business_for_authorization(db: Session, business_id: str):
     # Same first lock as membership mutations; held only during short persistence.
-    return db.scalar(select(Business.id).where(Business.id == business_id).with_for_update())
+    return db.scalar(
+        select(Business.id).where(Business.id == business_id).with_for_update()
+    )
 
 
 def lock_all_businesses_for_initial_provisioning(db: Session) -> set[str]:
-    return set(db.scalars(
-        select(Business.id).order_by(Business.id).with_for_update()
-    ).all())
+    return set(
+        db.scalars(select(Business.id).order_by(Business.id).with_for_update()).all()
+    )
 
 
 def has_application_users(db: Session) -> bool:

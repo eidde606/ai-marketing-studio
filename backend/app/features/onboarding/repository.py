@@ -1,4 +1,5 @@
 """Identity- and tenant-scoped persistence for onboarding state."""
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,12 +9,15 @@ from app.features.access.principal import AuthenticatedPrincipal
 
 def lock_active_user(db: Session, principal: AuthenticatedPrincipal):
     return db.scalar(
-        select(User).where(
+        select(User)
+        .where(
             User.id == principal.user_id,
             User.auth_issuer == principal.issuer,
             User.auth_subject == principal.subject,
             User.status == "active",
-        ).with_for_update().execution_options(populate_existing=True)
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
 
 
@@ -33,12 +37,16 @@ def add_progress(db: Session, user_id: str) -> OnboardingProgress:
 
 def owned_business(db: Session, business_id: str, user_id: str):
     return db.scalar(
-        select(Business).join(
-            BusinessMembership, BusinessMembership.business_id == Business.id,
-        ).where(
+        select(Business)
+        .join(
+            BusinessMembership,
+            BusinessMembership.business_id == Business.id,
+        )
+        .where(
             Business.id == business_id,
             BusinessMembership.user_id == user_id,
             BusinessMembership.role == "owner",
             BusinessMembership.status == "active",
-        ).execution_options(populate_existing=True)
+        )
+        .execution_options(populate_existing=True)
     )

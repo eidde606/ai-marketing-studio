@@ -1,4 +1,5 @@
 """Stripe Billing HTTP boundaries."""
+
 from fastapi import APIRouter, Depends, Header, Request
 from sqlalchemy.orm import Session
 

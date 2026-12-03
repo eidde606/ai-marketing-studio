@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.auth import get_authenticated_principal, verify_token
+from app.auth import get_authenticated_principal
 from app.database import get_db
 from app.features.facebook import publishing_provider
 from app.main import app
@@ -17,10 +17,7 @@ from app.models import Base, Business, Draft, SocialAccount
 
 from unittest.mock import AsyncMock
 
-from app.models import SocialAccount
 from tests.tenancy_fixtures import grant_test_owner
-
-import httpx
 
 
 def test_unpublished_draft_has_no_analytics():
@@ -272,7 +269,9 @@ def test_facebook_analytics_does_not_use_another_business_account(
     response = client.get(f"/drafts/{draft_id}/analytics/facebook")
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Connect a Facebook Page to this business first"}
+    assert response.json() == {
+        "detail": "Connect a Facebook Page to this business first"
+    }
     insights.assert_not_awaited()
 
 
@@ -442,7 +441,9 @@ def test_facebook_analytics_provider_error_has_stable_code(
         "app.features.analytics.service.get_post_insights",
         AsyncMock(
             side_effect=httpx.HTTPStatusError(
-                "provider failure", request=request, response=response,
+                "provider failure",
+                request=request,
+                response=response,
             ),
         ),
     )
@@ -530,7 +531,8 @@ def test_facebook_provider_classifies_permission_errors(
                     403,
                     json={"error": {"code": 200, "type": "OAuthException"}},
                     request=httpx.Request(
-                        "GET", "https://graph.facebook.test/post",
+                        "GET",
+                        "https://graph.facebook.test/post",
                     ),
                 )
             return httpx.Response(
@@ -622,15 +624,18 @@ def test_facebook_reach_returns_lifetime_unique_media_viewers(
 
 
 def test_facebook_analytics_logs_error_metadata_without_provider_body(
-    monkeypatch, caplog,
+    monkeypatch,
+    caplog,
 ):
-    sensitive_body = json.dumps({
-        "error": {
-            "code": 190,
-            "type": "OAuthException",
-            "message": "PRIVATE_PROVIDER_BODY",
-        },
-    })
+    sensitive_body = json.dumps(
+        {
+            "error": {
+                "code": 190,
+                "type": "OAuthException",
+                "message": "PRIVATE_PROVIDER_BODY",
+            },
+        }
+    )
     error_response = httpx.Response(
         403,
         text=sensitive_body,
@@ -666,7 +671,9 @@ def test_facebook_analytics_logs_error_metadata_without_provider_body(
     ):
         result = asyncio.run(
             publishing_provider.get_post_insights(
-                "post-1", "test-token", media_type="video",
+                "post-1",
+                "test-token",
+                media_type="video",
             )
         )
 

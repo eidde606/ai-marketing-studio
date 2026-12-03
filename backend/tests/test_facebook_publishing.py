@@ -1,4 +1,5 @@
 """Characterize publication state changes without sending anything to Facebook."""
+
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -21,15 +22,23 @@ def publishing_case(isolated_client, monkeypatch):
         db.flush()
         grant_test_owner(db, [business.id])
         draft = Draft(
-            business_id=business.id, title="Test Post", caption="Texto de prueba",
-            platform="facebook", status="approved",
+            business_id=business.id,
+            title="Test Post",
+            caption="Texto de prueba",
+            platform="facebook",
+            status="approved",
         )
         db.add(draft)
-        db.add(SocialAccount(
-            business_id=business.id, platform="facebook",
-            platform_account_id="fake_page_123", account_name="Test Page",
-            encrypted_access_token="encrypted_fake_token", connection_status="connected",
-        ))
+        db.add(
+            SocialAccount(
+                business_id=business.id,
+                platform="facebook",
+                platform_account_id="fake_page_123",
+                account_name="Test Page",
+                encrypted_access_token="encrypted_fake_token",
+                connection_status="connected",
+            )
+        )
         db.commit()
         draft_id, business_id = draft.id, business.id
 
@@ -56,8 +65,13 @@ def publishing_case(isolated_client, monkeypatch):
         Mock(return_value="https://media.test.invalid/video.mp4"),
     )
     return SimpleNamespace(
-        client=client, engine=engine, draft_id=draft_id, business_id=business_id,
-        url=f"/drafts/{draft_id}/publish-facebook", publishers=publishers, download=download,
+        client=client,
+        engine=engine,
+        draft_id=draft_id,
+        business_id=business_id,
+        url=f"/drafts/{draft_id}/publish-facebook",
+        publishers=publishers,
+        download=download,
     )
 
 
@@ -99,9 +113,14 @@ def test_approved_draft_publishes_successfully(publishing_case):
     case = publishing_case
     response = case.client.post(case.url)
     assert response.status_code == 200
-    assert response.json() == {"status": "published", "facebook_post_id": "fake_post_123"}
+    assert response.json() == {
+        "status": "published",
+        "facebook_post_id": "fake_post_123",
+    }
     case.publishers["text"].assert_awaited_once_with(
-        page_id="fake_page_123", access_token="fake_token", message="Texto de prueba",
+        page_id="fake_page_123",
+        access_token="fake_token",
+        message="Texto de prueba",
     )
     case.publishers["image"].assert_not_awaited()
     case.publishers["video"].assert_not_awaited()
@@ -117,14 +136,16 @@ def test_approved_draft_publishes_successfully(publishing_case):
 def test_multiple_connected_pages_block_ambiguous_publishing(publishing_case):
     case = publishing_case
     with Session(case.engine) as db:
-        db.add(SocialAccount(
-            business_id=case.business_id,
-            platform="facebook",
-            platform_account_id="fake_page_456",
-            account_name="Another Page",
-            encrypted_access_token="encrypted_fake_token",
-            connection_status="connected",
-        ))
+        db.add(
+            SocialAccount(
+                business_id=case.business_id,
+                platform="facebook",
+                platform_account_id="fake_page_456",
+                account_name="Another Page",
+                encrypted_access_token="encrypted_fake_token",
+                connection_status="connected",
+            )
+        )
         db.commit()
 
     response = case.client.post(case.url)
@@ -135,11 +156,16 @@ def test_multiple_connected_pages_block_ambiguous_publishing(publishing_case):
     assert_saved_state(case, "not_published")
 
 
-@pytest.mark.parametrize("provider_response,expected_id", [
-    ({"post_id": "feed-post", "id": "photo-object"}, "feed-post"),
-    ({"id": "photo-object"}, "photo-object"),
-])
-def test_image_publication_saves_supported_provider_id(publishing_case, provider_response, expected_id):
+@pytest.mark.parametrize(
+    "provider_response,expected_id",
+    [
+        ({"post_id": "feed-post", "id": "photo-object"}, "feed-post"),
+        ({"id": "photo-object"}, "photo-object"),
+    ],
+)
+def test_image_publication_saves_supported_provider_id(
+    publishing_case, provider_response, expected_id
+):
     case = publishing_case
     set_media(case, "image")
     case.publishers["image"].return_value = provider_response
@@ -147,7 +173,9 @@ def test_image_publication_saves_supported_provider_id(publishing_case, provider
     assert response.status_code == 200
     assert response.json() == {"status": "published", "facebook_post_id": expected_id}
     case.publishers["image"].assert_awaited_once_with(
-        page_id="fake_page_123", access_token="fake_token", message="Texto de prueba",
+        page_id="fake_page_123",
+        access_token="fake_token",
+        message="Texto de prueba",
         image_bytes=case.download.return_value,
     )
     case.publishers["text"].assert_not_awaited()
@@ -157,7 +185,10 @@ def test_image_publication_saves_supported_provider_id(publishing_case, provider
 @pytest.mark.parametrize("media", ["text", "image", "video"])
 @pytest.mark.parametrize("failure", ["timeout", "missing_id", 429, 500, 503])
 def test_uncertain_outcome_requires_review_and_blocks_resubmission(
-    publishing_case, media, failure, caplog,
+    publishing_case,
+    media,
+    failure,
+    caplog,
 ):
     case = publishing_case
     set_media(case, media)
@@ -169,7 +200,8 @@ def test_uncertain_outcome_requires_review_and_blocks_resubmission(
     else:
         request = httpx.Request("POST", "https://facebook.test.invalid/publish")
         publisher.side_effect = httpx.HTTPStatusError(
-            "Simulated provider error", request=request,
+            "Simulated provider error",
+            request=request,
             response=httpx.Response(failure, request=request),
         )
     response = case.client.post(case.url)
@@ -177,7 +209,8 @@ def test_uncertain_outcome_requires_review_and_blocks_resubmission(
     expected_detail = "Facebook publishing outcome requires review"
     if media == "video":
         expected_detail = (
-            "Facebook video submission requires review" if isinstance(failure, int)
+            "Facebook video submission requires review"
+            if isinstance(failure, int)
             else "Check Facebook before retrying the video"
         )
     assert response.json() == {"detail": expected_detail}
@@ -194,21 +227,27 @@ def test_uncertain_outcome_requires_review_and_blocks_resubmission(
 
 @pytest.mark.parametrize("media", ["text", "image", "video"])
 @pytest.mark.parametrize("status_code", [400, 401, 403])
-def test_explicit_provider_rejection_releases_publication_claim(publishing_case, media, status_code):
+def test_explicit_provider_rejection_releases_publication_claim(
+    publishing_case, media, status_code
+):
     case = publishing_case
     set_media(case, media)
     publisher = case.publishers[media]
     request = httpx.Request("POST", "https://facebook.test.invalid/publish")
     publisher.side_effect = httpx.HTTPStatusError(
-        "Simulated rejection", request=request,
+        "Simulated rejection",
+        request=request,
         response=httpx.Response(status_code, request=request),
     )
     response = case.client.post(case.url)
     assert response.status_code == 502
-    assert response.json() == {"detail": (
-        "Facebook rejected the video request" if media == "video" else
-        "Facebook rejected the request. Check Page token, permissions and image format."
-    )}
+    assert response.json() == {
+        "detail": (
+            "Facebook rejected the video request"
+            if media == "video"
+            else "Facebook rejected the request. Check Page token, permissions and image format."
+        )
+    }
     publisher.assert_awaited_once()
     assert_saved_state(case, "not_published")
 
@@ -234,15 +273,20 @@ def test_video_submission_is_processing_until_verified(publishing_case, monkeypa
     set_media(case, "video")
     response = case.client.post(case.url)
     assert response.status_code == 200
-    assert response.json() == {"status": "processing", "facebook_post_id": "fake_post_123"}
+    assert response.json() == {
+        "status": "processing",
+        "facebook_post_id": "fake_post_123",
+    }
     assert_saved_state(case, "needs_review", "fake_post_123")
     assert case.client.post(case.url).status_code == 409
     case.publishers["video"].assert_awaited_once()
 
-    status = AsyncMock(side_effect=[
-        {"status": {"video_status": "processing"}},
-        {"status": {"video_status": "ready"}},
-    ])
+    status = AsyncMock(
+        side_effect=[
+            {"status": {"video_status": "processing"}},
+            {"status": {"video_status": "ready"}},
+        ]
+    )
     monkeypatch.setattr(
         "app.features.facebook.publishing_service.get_video_status",
         status,
@@ -252,7 +296,10 @@ def test_video_submission_is_processing_until_verified(publishing_case, monkeypa
     assert_saved_state(case, "needs_review", "fake_post_123")
     verified = case.client.post(url)
     assert verified.status_code == 200
-    assert verified.json() == {"status": "published", "facebook_post_id": "fake_post_123"}
+    assert verified.json() == {
+        "status": "published",
+        "facebook_post_id": "fake_post_123",
+    }
     assert_saved_state(case, "published", "fake_post_123", published=True)
     status.assert_awaited_with(video_id="fake_post_123", access_token="fake_token")
     # Verification is idempotent once confirmed, too.
@@ -287,10 +334,13 @@ def test_facebook_manual_reset_requires_confirmation_and_review_state(
     assert confirmed.status_code == 200
     assert confirmed.json() == {"status": "not_published"}
     assert_saved_state(case, "not_published")
-    assert case.client.post(
-        url,
-        json={"confirmed_not_published": True},
-    ).status_code == 409
+    assert (
+        case.client.post(
+            url,
+            json={"confirmed_not_published": True},
+        ).status_code
+        == 409
+    )
 
 
 def test_facebook_publishing_requires_authentication(publishing_case):
@@ -305,9 +355,13 @@ def test_facebook_publishing_requires_authentication(publishing_case):
 def test_facebook_member_cannot_publish_or_change_publication_state(publishing_case):
     case = publishing_case
     with Session(case.engine) as db:
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=case.business_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=case.business_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
 
@@ -321,7 +375,8 @@ def test_facebook_member_cannot_publish_or_change_publication_state(publishing_c
 
 
 def test_facebook_revocation_after_media_preparation_releases_claim(
-    publishing_case, monkeypatch,
+    publishing_case,
+    monkeypatch,
 ):
     from app.errors import ApplicationError, ErrorKind
     from app.features.facebook import publishing_service
@@ -366,14 +421,16 @@ def test_facebook_publication_hides_drafts_from_other_tenants(publishing_case):
             status="approved",
         )
         db.add(draft)
-        db.add(SocialAccount(
-            business_id=other_business.id,
-            platform="facebook",
-            platform_account_id="other-page",
-            account_name="Other Page",
-            encrypted_access_token="other-token",
-            connection_status="connected",
-        ))
+        db.add(
+            SocialAccount(
+                business_id=other_business.id,
+                platform="facebook",
+                platform_account_id="other-page",
+                account_name="Other Page",
+                encrypted_access_token="other-token",
+                connection_status="connected",
+            )
+        )
         db.commit()
         draft_id = draft.id
 

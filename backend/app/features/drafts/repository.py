@@ -1,4 +1,5 @@
 """SQLAlchemy operations for drafts; transaction ownership stays in the service."""
+
 from datetime import datetime
 
 from sqlalchemy import or_, select, update
@@ -84,10 +85,12 @@ def _soft_delete_if_idle_statement(draft_id, deleted_at):
             Draft.tiktok_publish_status != "publishing",
             Draft.image_status != "generating",
             Draft.video_status.not_in(["generating", "uploading"]),
-            ~select(ImageRevision.id).where(
+            ~select(ImageRevision.id)
+            .where(
                 ImageRevision.draft_id == draft_id,
                 ImageRevision.status == "generating",
-            ).exists(),
+            )
+            .exists(),
         )
         .values(deleted_at=deleted_at)
         .returning(Draft.id)
@@ -97,46 +100,97 @@ def _soft_delete_if_idle_statement(draft_id, deleted_at):
 # Slice 3 APIs: context must come from access.service, never from a request ID.
 
 
-def get_draft_scoped(db: Session, context: TenantAccess, draft_id: str, *, include_deleted=False):
+def get_draft_scoped(
+    db: Session, context: TenantAccess, draft_id: str, *, include_deleted=False
+):
     statement = tenant.selection(Draft, context).where(Draft.id == draft_id)
     if not include_deleted:
         statement = statement.where(Draft.deleted_at.is_(None))
     return db.scalar(statement)
 
 
-def lock_draft_scoped(db: Session, context: TenantAccess, draft_id: str, *, include_deleted=False):
+def lock_draft_scoped(
+    db: Session, context: TenantAccess, draft_id: str, *, include_deleted=False
+):
     statement = tenant.selection(Draft, context).where(Draft.id == draft_id)
     if not include_deleted:
         statement = statement.where(Draft.deleted_at.is_(None))
-    return db.scalar(statement.with_for_update().execution_options(populate_existing=True))
+    return db.scalar(
+        statement.with_for_update().execution_options(populate_existing=True)
+    )
 
 
-def list_drafts_scoped(db: Session, context: TenantAccess, *, include_deleted_published=False,
-                       limit=100, offset=0):
+def list_drafts_scoped(
+    db: Session,
+    context: TenantAccess,
+    *,
+    include_deleted_published=False,
+    limit=100,
+    offset=0,
+):
     visibility = Draft.deleted_at.is_(None)
     if include_deleted_published:
-        visibility = or_(visibility, Draft.facebook_publish_status == "published",
-                         Draft.instagram_publish_status == "published",
-                         Draft.tiktok_publish_status == "published", Draft.published_at.is_not(None))
-    return db.scalars(tenant.page(tenant.selection(Draft, context).where(visibility)
-        .order_by(Draft.created_at.desc(), Draft.id.desc()), limit=limit, offset=offset)).all()
+        visibility = or_(
+            visibility,
+            Draft.facebook_publish_status == "published",
+            Draft.instagram_publish_status == "published",
+            Draft.tiktok_publish_status == "published",
+            Draft.published_at.is_not(None),
+        )
+    return db.scalars(
+        tenant.page(
+            tenant.selection(Draft, context)
+            .where(visibility)
+            .order_by(Draft.created_at.desc(), Draft.id.desc()),
+            limit=limit,
+            offset=offset,
+        )
+    ).all()
 
 
-def update_draft_scoped(db: Session, context: TenantAccess, draft_id: str, *,
-                        expected_status: str, values: dict) -> bool:
+def update_draft_scoped(
+    db: Session,
+    context: TenantAccess,
+    draft_id: str,
+    *,
+    expected_status: str,
+    values: dict,
+) -> bool:
     # Associations and tenant reassignment must never pass through a generic patch.
-    allowed = {"title", "caption", "status", "publish_destinations", "video_script", "image_prompt"}
+    allowed = {
+        "title",
+        "caption",
+        "status",
+        "publish_destinations",
+        "video_script",
+        "image_prompt",
+    }
     if not values or not set(values) <= allowed:
         raise ValueError("Unsupported draft update fields")
-    return db.execute(update(Draft).where(
-        tenant.predicate(Draft, context), Draft.id == draft_id,
-        Draft.deleted_at.is_(None), Draft.status == expected_status,
-    ).values(**values).returning(Draft.id)).scalar_one_or_none() is not None
+    return (
+        db.execute(
+            update(Draft)
+            .where(
+                tenant.predicate(Draft, context),
+                Draft.id == draft_id,
+                Draft.deleted_at.is_(None),
+                Draft.status == expected_status,
+            )
+            .values(**values)
+            .returning(Draft.id)
+        ).scalar_one_or_none()
+        is not None
+    )
 
 
-def soft_delete_if_idle_scoped(db: Session, context: TenantAccess, draft_id: str, deleted_at: datetime):
-    return db.execute(_soft_delete_if_idle_statement(draft_id, deleted_at)
-                      .where(tenant.predicate(Draft, context))).scalar_one_or_none()
+def soft_delete_if_idle_scoped(
+    db: Session, context: TenantAccess, draft_id: str, deleted_at: datetime
+):
+    return db.execute(
+        _soft_delete_if_idle_statement(draft_id, deleted_at).where(
+            tenant.predicate(Draft, context)
+        )
+    ).scalar_one_or_none()
 
 
 def add_draft_scoped(db: Session, context: TenantAccess, record: Draft):
@@ -145,11 +199,21 @@ def add_draft_scoped(db: Session, context: TenantAccess, record: Draft):
     return tenant.insert_record(db, context, record)
 
 
-def connected_platforms_scoped(db: Session, context: TenantAccess, platforms: list[str]) -> set[str]:
+def connected_platforms_scoped(
+    db: Session, context: TenantAccess, platforms: list[str]
+) -> set[str]:
     return connected_platforms(db, tenant.business_id(context), platforms)
 
 
-def has_active_revision_scoped(db: Session, context: TenantAccess, draft_id: str) -> bool:
-    return db.scalar(tenant.selection(ImageRevision, context).where(
-        ImageRevision.draft_id == draft_id, ImageRevision.status == "generating",
-    ).exists().select())
+def has_active_revision_scoped(
+    db: Session, context: TenantAccess, draft_id: str
+) -> bool:
+    return db.scalar(
+        tenant.selection(ImageRevision, context)
+        .where(
+            ImageRevision.draft_id == draft_id,
+            ImageRevision.status == "generating",
+        )
+        .exists()
+        .select()
+    )

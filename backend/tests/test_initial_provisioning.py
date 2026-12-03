@@ -9,6 +9,8 @@ from app.features.access.permissions import Permission
 from app.features.access.service import require_permission
 from app.features.access.provisioning_service import provision_initial_owner
 from app.models import Base, Business, BusinessMembership, User
+
+# Pytest discovers the shared fixture through this module-level import.
 from tests.test_tenant_foundation_postgres import postgres_database  # noqa: F401
 
 
@@ -53,14 +55,17 @@ def test_initial_provisioning_creates_allowlisted_user_and_explicit_owners(
         assert user.auth_issuer == f"{os.environ['SUPABASE_URL'].rstrip('/')}/auth/v1"
         assert user.auth_subject == os.environ["ALLOWED_USER_ID"]
         assert len(memberships) == len(BUSINESS_IDS)
-        assert {membership.business_id for membership in memberships} == set(BUSINESS_IDS)
+        assert {membership.business_id for membership in memberships} == set(
+            BUSINESS_IDS
+        )
         assert all(membership.user_id == user.id for membership in memberships)
         assert all(
             membership.role == "owner" and membership.status == "active"
             for membership in memberships
         )
         assert all(
-            require_permission(db, principal, business_id, Permission.READ).role == "owner"
+            require_permission(db, principal, business_id, Permission.READ).role
+            == "owner"
             for business_id in BUSINESS_IDS
         )
 
@@ -90,7 +95,9 @@ def test_invalid_manifest_has_no_writes(empty_identity_database, manifest):
 
 @pytest.mark.parametrize("setting", ["ALLOWED_USER_ID", "SUPABASE_URL"])
 def test_missing_identity_configuration_has_no_writes(
-    empty_identity_database, monkeypatch, setting,
+    empty_identity_database,
+    monkeypatch,
+    setting,
 ):
     monkeypatch.delenv(setting)
     with Session(empty_identity_database) as db:
@@ -117,7 +124,9 @@ def test_repeat_preserves_original_identity_and_memberships(empty_identity_datab
 
 @pytest.mark.parametrize("stage", ["after_user_flush", "after_membership_flush"])
 def test_failure_rolls_back_all_writes_and_allows_retry(
-    empty_identity_database, monkeypatch, stage,
+    empty_identity_database,
+    monkeypatch,
+    stage,
 ):
     from app.features.access import provisioning_service, repository
 
@@ -132,7 +141,11 @@ def test_failure_rolls_back_all_writes_and_allows_retry(
 
     with monkeypatch.context() as patch:
         if stage == "after_user_flush":
-            patch.setattr(repository, "add_initial_user_and_owner_memberships", fail_after_user_flush)
+            patch.setattr(
+                repository,
+                "add_initial_user_and_owner_memberships",
+                fail_after_user_flush,
+            )
         else:
             patch.setattr(provisioning_service, "resolve_principal", fail_resolution)
         with Session(empty_identity_database) as db:
@@ -149,10 +162,12 @@ def test_initial_provisioning_refuses_nonempty_identity_tables(
     empty_identity_database,
 ):
     with Session(empty_identity_database) as db:
-        db.add(User(
-            auth_issuer="https://existing.test.invalid/auth/v1",
-            auth_subject="existing",
-        ))
+        db.add(
+            User(
+                auth_issuer="https://existing.test.invalid/auth/v1",
+                auth_subject="existing",
+            )
+        )
         db.commit()
 
         with pytest.raises(ApplicationError) as error:
@@ -184,12 +199,16 @@ def test_concurrent_initial_provisioning_has_one_winner(postgres_database):
                 return error.kind
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        results = list(executor.map(provision, [BUSINESS_IDS, list(reversed(BUSINESS_IDS))]))
+        results = list(
+            executor.map(provision, [BUSINESS_IDS, list(reversed(BUSINESS_IDS))])
+        )
     assert results.count(ErrorKind.CONFLICT) == 1
     with Session(engine) as db:
         user_ids = list(db.scalars(select(User.id)))
         memberships = list(db.scalars(select(BusinessMembership)))
         assert len(user_ids) == 1
         assert len(memberships) == len(BUSINESS_IDS)
-        assert {membership.business_id for membership in memberships} == set(BUSINESS_IDS)
+        assert {membership.business_id for membership in memberships} == set(
+            BUSINESS_IDS
+        )
         assert all(membership.user_id == user_ids[0] for membership in memberships)

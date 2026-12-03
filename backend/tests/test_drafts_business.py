@@ -63,10 +63,12 @@ def test_draft_create_and_list_contract(isolated_client):
     assert draft["marketing_content_language"] == "en"
 
     assert client.get(
-        "/drafts", params={"business_id": business["id"]},
+        "/drafts",
+        params={"business_id": business["id"]},
     ).json() == [draft]
     missing_business = client.get(
-        "/drafts", params={"business_id": "missing"},
+        "/drafts",
+        params={"business_id": "missing"},
     )
     assert missing_business.status_code == 404
     assert missing_business.json()["detail"] == "Business not found"
@@ -88,10 +90,13 @@ def test_draft_create_rejects_missing_business_and_invalid_media_type(
     missing_business = client.post("/drafts", json=payload)
     assert missing_business.status_code == 404
     assert missing_business.json()["detail"] == "Business not found"
-    assert client.post(
-        "/drafts",
-        json={**payload, "media_type": "audio"},
-    ).status_code == 422
+    assert (
+        client.post(
+            "/drafts",
+            json={**payload, "media_type": "audio"},
+        ).status_code
+        == 422
+    )
 
 
 def test_draft_edit_approval_and_rejection_rules(isolated_client):
@@ -108,7 +113,7 @@ def test_draft_edit_approval_and_rejection_rules(isolated_client):
     ).json()
 
     edited = client.patch(
-        f'/drafts/{draft["id"]}',
+        f"/drafts/{draft['id']}",
         json={"title": "Actualizado", "caption": "Texto nuevo"},
     )
     assert edited.status_code == 200
@@ -116,14 +121,14 @@ def test_draft_edit_approval_and_rejection_rules(isolated_client):
         "Actualizado",
         "Texto nuevo",
     )
-    assert client.patch(f'/drafts/{draft["id"]}/approve').json()["status"] == "approved"
+    assert client.patch(f"/drafts/{draft['id']}/approve").json()["status"] == "approved"
     non_pending = client.patch(
-        f'/drafts/{draft["id"]}',
+        f"/drafts/{draft['id']}",
         json={"title": "No permitido", "caption": "No permitido"},
     )
     assert non_pending.status_code == 409
     assert non_pending.json()["detail"] == "Only pending drafts can be edited"
-    assert client.patch(f'/drafts/{draft["id"]}/reject').status_code == 409
+    assert client.patch(f"/drafts/{draft['id']}/reject").status_code == 409
     with Session(engine) as db:
         assert db.get(Draft, draft["id"]).title == "Actualizado"
 
@@ -136,7 +141,7 @@ def test_draft_edit_approval_and_rejection_rules(isolated_client):
             "platform": "facebook",
         },
     ).json()
-    rejected = client.patch(f'/drafts/{pending["id"]}/reject')
+    rejected = client.patch(f"/drafts/{pending['id']}/reject")
     assert rejected.status_code == 200
     assert rejected.json()["status"] == "rejected"
 
@@ -154,7 +159,7 @@ def test_video_draft_must_be_completed_before_approval(isolated_client):
             "media_type": "video",
         },
     ).json()
-    not_ready = client.patch(f'/drafts/{draft["id"]}/approve')
+    not_ready = client.patch(f"/drafts/{draft['id']}/approve")
     assert not_ready.status_code == 409
     assert not_ready.json()["detail"] == "Video must be completed before approval"
 
@@ -163,7 +168,7 @@ def test_video_draft_must_be_completed_before_approval(isolated_client):
         saved.video_status = "completed"
         saved.video_url = "private/video.mp4"
         db.commit()
-    approved = client.patch(f'/drafts/{draft["id"]}/approve')
+    approved = client.patch(f"/drafts/{draft['id']}/approve")
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
 
@@ -187,15 +192,20 @@ def test_deleted_published_drafts_only_appear_in_history(isolated_client):
         )
         db.add(draft)
         from tests.tenancy_fixtures import grant_test_owner
+
         grant_test_owner(db, [business.id])
         db.commit()
         engine_business_id = business.id
         draft_id = draft.id
 
     assert client.get("/businesses").status_code == 200
-    assert client.get(
-        "/drafts", params={"business_id": engine_business_id},
-    ).json() == []
+    assert (
+        client.get(
+            "/drafts",
+            params={"business_id": engine_business_id},
+        ).json()
+        == []
+    )
     history = client.get(
         "/drafts",
         params={
@@ -261,7 +271,7 @@ def test_destination_update_preserves_validation_and_connection_rules(
             "platform": "facebook",
         },
     ).json()
-    endpoint = f'/drafts/{draft["id"]}/destinations'
+    endpoint = f"/drafts/{draft['id']}/destinations"
 
     duplicates = client.patch(
         endpoint,
@@ -283,24 +293,26 @@ def test_destination_update_preserves_validation_and_connection_rules(
     assert missing_media.json()["detail"] == "TikTok requires an image or video"
 
     with Session(engine) as db:
-        db.add_all([
-            SocialAccount(
-                business_id=business["id"],
-                platform="facebook",
-                platform_account_id="page",
-                account_name="Facebook",
-                encrypted_access_token="test-token",
-                connection_status="connected",
-            ),
-            SocialAccount(
-                business_id=business["id"],
-                platform="tiktok",
-                platform_account_id="creator",
-                account_name="TikTok",
-                encrypted_access_token="test-token",
-                connection_status="connected",
-            ),
-        ])
+        db.add_all(
+            [
+                SocialAccount(
+                    business_id=business["id"],
+                    platform="facebook",
+                    platform_account_id="page",
+                    account_name="Facebook",
+                    encrypted_access_token="test-token",
+                    connection_status="connected",
+                ),
+                SocialAccount(
+                    business_id=business["id"],
+                    platform="tiktok",
+                    platform_account_id="creator",
+                    account_name="TikTok",
+                    encrypted_access_token="test-token",
+                    connection_status="connected",
+                ),
+            ]
+        )
         db.commit()
         db.get(Draft, draft["id"]).image_url = "private/image.png"
         db.commit()

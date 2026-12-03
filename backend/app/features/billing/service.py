@@ -1,4 +1,5 @@
 """Tenant-authorized Checkout/Portal and signature-verified Stripe webhooks."""
+
 from datetime import datetime, timezone
 import hashlib
 import hmac
@@ -24,10 +25,10 @@ _SIGNATURE_TOLERANCE_SECONDS = 300
 def overview(db: Session, principal: AuthenticatedPrincipal, business_id: str) -> dict:
     context = access.require_permission(db, principal, business_id, Permission.READ)
     entitlement = entitlement_repository.entitlement_for_business(db, business_id)
-    manageable = (
-        context.role in {"owner", "admin"}
-        and not entitlement_service.is_operator(principal)
-    )
+    manageable = context.role in {
+        "owner",
+        "admin",
+    } and not entitlement_service.is_operator(principal)
     if entitlement is None:
         return {
             "status": "unavailable",
@@ -44,9 +45,14 @@ def overview(db: Session, principal: AuthenticatedPrincipal, business_id: str) -
             "can_manage": False,
         }
 
-    usage = entitlement_service.usage_for_business(
-        db, business_id, context=context,
-    ) or {}
+    usage = (
+        entitlement_service.usage_for_business(
+            db,
+            business_id,
+            context=context,
+        )
+        or {}
+    )
     portal_ready = (
         manageable
         and stripe_gateway.checkout_available()
@@ -67,8 +73,10 @@ def overview(db: Session, principal: AuthenticatedPrincipal, business_id: str) -
             and stripe_gateway.checkout_available()
             and (
                 not entitlement.stripe_subscription_id
-                or entitlement.payment_provider_status in {
-                    "canceled", "incomplete_expired",
+                or entitlement.payment_provider_status
+                in {
+                    "canceled",
+                    "incomplete_expired",
                 }
             )
         ),
@@ -83,16 +91,23 @@ def create_checkout(
     business_id: str,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_BILLING,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_BILLING,
     )
     organization = entitlement_repository.organization_for_business(db, business_id)
     entitlement = entitlement_repository.entitlement_for_business(db, business_id)
     if organization is None or entitlement is None:
-        raise ApplicationError(ErrorKind.NOT_FOUND, "Customer subscription was not found")
+        raise ApplicationError(
+            ErrorKind.NOT_FOUND, "Customer subscription was not found"
+        )
     if (
         entitlement.stripe_subscription_id
-        and entitlement.payment_provider_status not in {
-            "canceled", "incomplete_expired",
+        and entitlement.payment_provider_status
+        not in {
+            "canceled",
+            "incomplete_expired",
         }
     ):
         raise ApplicationError(
@@ -105,7 +120,8 @@ def create_checkout(
         customer_id=entitlement.stripe_customer_id,
     )
     url = stripe_gateway.hosted_session_url(
-        result, expected_host="checkout.stripe.com",
+        result,
+        expected_host="checkout.stripe.com",
     )
     _recheck_billing_permission(db, principal, business_id, context.business_id)
     Transactions(db).commit()
@@ -118,7 +134,10 @@ def create_portal(
     business_id: str,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_BILLING,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_BILLING,
     )
     entitlement = entitlement_repository.entitlement_for_business(db, business_id)
     if entitlement is None or not entitlement.stripe_customer_id:
@@ -130,7 +149,8 @@ def create_portal(
         customer_id=entitlement.stripe_customer_id,
     )
     url = stripe_gateway.hosted_session_url(
-        result, expected_host="billing.stripe.com",
+        result,
+        expected_host="billing.stripe.com",
     )
     _recheck_billing_permission(db, principal, business_id, context.business_id)
     Transactions(db).commit()
@@ -146,7 +166,11 @@ def _recheck_billing_permission(
     if business_id != authorized_business_id:
         raise ApplicationError(ErrorKind.NOT_FOUND, "Business not found")
     access.require_permission(
-        db, principal, business_id, Permission.MANAGE_BILLING, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_BILLING,
+        lock=True,
     )
 
 
@@ -191,7 +215,9 @@ def _verified_event(raw_body: bytes, signature: str | None) -> dict:
             "Stripe webhook verification is not configured",
         )
     if not signature:
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature")
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature"
+        )
 
     fields: dict[str, list[str]] = {}
     for pair in signature.split(","):
@@ -204,16 +230,21 @@ def _verified_event(raw_body: bytes, signature: str | None) -> dict:
         timestamp = 0
     now = int(time.time())
     if not timestamp or abs(now - timestamp) > _SIGNATURE_TOLERANCE_SECONDS:
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature")
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature"
+        )
     signed_payload = str(timestamp).encode() + b"." + raw_body
     expected = hmac.new(
-        secret.encode(), signed_payload, hashlib.sha256,
+        secret.encode(),
+        signed_payload,
+        hashlib.sha256,
     ).hexdigest()
     if not any(
-        hmac.compare_digest(expected, candidate)
-        for candidate in fields.get("v1", [])
+        hmac.compare_digest(expected, candidate) for candidate in fields.get("v1", [])
     ):
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature")
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "Invalid Stripe webhook signature"
+        )
     try:
         event = json.loads(raw_body)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -250,7 +281,9 @@ def _checkout_completed(db: Session, session: dict) -> bool:
     customer_id = _stripe_id(session.get("customer"))
     subscription_id = _stripe_id(session.get("subscription"))
     entitlement = _resolve_entitlement(
-        db, organization_id=organization_id, customer_id=customer_id,
+        db,
+        organization_id=organization_id,
+        customer_id=customer_id,
         subscription_id=subscription_id,
         business_id=metadata.get("business_id") if isinstance(metadata, dict) else None,
     )
@@ -274,11 +307,16 @@ def _subscription_changed(
     if not subscription_id or not customer_id:
         raise ApplicationError(ErrorKind.INVALID_INPUT, "Invalid Stripe subscription")
     metadata = subscription.get("metadata")
-    organization_id = metadata.get("organization_id") if isinstance(metadata, dict) else None
+    organization_id = (
+        metadata.get("organization_id") if isinstance(metadata, dict) else None
+    )
     business_id = metadata.get("business_id") if isinstance(metadata, dict) else None
     entitlement = _resolve_entitlement(
-        db, organization_id=organization_id, customer_id=customer_id,
-        subscription_id=subscription_id, business_id=business_id,
+        db,
+        organization_id=organization_id,
+        customer_id=customer_id,
+        subscription_id=subscription_id,
+        business_id=business_id,
         allow_new_subscription=event_type == "customer.subscription.created",
     )
     if entitlement is None:
@@ -304,19 +342,27 @@ def _subscription_changed(
         entitlement.cancel_at_period_end = False
     elif status == "active":
         entitlement.status = "active"
-        entitlement.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
+        entitlement.cancel_at_period_end = bool(
+            subscription.get("cancel_at_period_end")
+        )
     elif status == "canceled":
         entitlement.status = "trialing" if trial_still_active else "canceled"
-        entitlement.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
+        entitlement.cancel_at_period_end = bool(
+            subscription.get("cancel_at_period_end")
+        )
     elif status == "incomplete_expired":
         entitlement.status = "trialing" if trial_still_active else "canceled"
         entitlement.cancel_at_period_end = False
     elif status in {"incomplete", "trialing"} and trial_still_active:
         entitlement.status = "trialing"
-        entitlement.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
+        entitlement.cancel_at_period_end = bool(
+            subscription.get("cancel_at_period_end")
+        )
     else:
         entitlement.status = "past_due"
-        entitlement.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
+        entitlement.cancel_at_period_end = bool(
+            subscription.get("cancel_at_period_end")
+        )
 
     entitlement.payment_provider_status = status or "unknown"
     entitlement.stripe_customer_id = customer_id
@@ -337,7 +383,10 @@ def _subscription_changed(
         entitlement.current_period_end = period_end
     if event_type == "customer.subscription.deleted":
         now = datetime.now(timezone.utc)
-        if entitlement.current_period_end is None or entitlement.current_period_end > now:
+        if (
+            entitlement.current_period_end is None
+            or entitlement.current_period_end > now
+        ):
             entitlement.current_period_end = now
     _advance_event_time(entitlement, event_created_at)
     return True
@@ -356,7 +405,9 @@ def _payment_failed(
             subscription_id = _stripe_id(details.get("subscription"))
     customer_id = _stripe_id(invoice.get("customer"))
     entitlement = _resolve_entitlement(
-        db, customer_id=customer_id, subscription_id=subscription_id,
+        db,
+        customer_id=customer_id,
+        subscription_id=subscription_id,
     )
     if entitlement is None:
         return False
@@ -397,21 +448,30 @@ def _resolve_entitlement(
 ):
     by_organization = (
         entitlement_repository.entitlement_for_organization(
-            db, organization_id, lock=True,
+            db,
+            organization_id,
+            lock=True,
         )
-        if organization_id else None
+        if organization_id
+        else None
     )
     by_customer = (
         entitlement_repository.entitlement_by_stripe_customer(
-            db, customer_id, lock=True,
+            db,
+            customer_id,
+            lock=True,
         )
-        if customer_id else None
+        if customer_id
+        else None
     )
     by_subscription = (
         entitlement_repository.entitlement_by_stripe_subscription(
-            db, subscription_id, lock=True,
+            db,
+            subscription_id,
+            lock=True,
         )
-        if subscription_id else None
+        if subscription_id
+        else None
     )
     matches = {
         entitlement.id
@@ -428,25 +488,31 @@ def _resolve_entitlement(
         return None
     if customer_id and entitlement.stripe_customer_id not in {None, customer_id}:
         raise ApplicationError(ErrorKind.CONFLICT, "Stripe customer tenant mismatch")
-    if subscription_id and entitlement.stripe_subscription_id not in {None, subscription_id}:
+    if subscription_id and entitlement.stripe_subscription_id not in {
+        None,
+        subscription_id,
+    }:
         if by_subscription is None and by_customer is entitlement:
-            if (
-                allow_new_subscription
-                and entitlement.payment_provider_status in {
-                    "canceled", "incomplete_expired",
-                }
-            ):
+            if allow_new_subscription and entitlement.payment_provider_status in {
+                "canceled",
+                "incomplete_expired",
+            }:
                 pass
             else:
                 return None
         else:
-            raise ApplicationError(ErrorKind.CONFLICT, "Stripe subscription tenant mismatch")
+            raise ApplicationError(
+                ErrorKind.CONFLICT, "Stripe subscription tenant mismatch"
+            )
     if business_id:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
         if organization is None or organization.id != entitlement.organization_id:
-            raise ApplicationError(ErrorKind.CONFLICT, "Stripe business tenant mismatch")
+            raise ApplicationError(
+                ErrorKind.CONFLICT, "Stripe business tenant mismatch"
+            )
     return entitlement
 
 
@@ -455,8 +521,10 @@ def _stripe_time(value) -> datetime | None:
         return None
     try:
         return datetime.fromtimestamp(value, tz=timezone.utc)
-    except (OverflowError, OSError, ValueError):
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "Invalid Stripe subscription period") from None
+    except OverflowError, OSError, ValueError:
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "Invalid Stripe subscription period"
+        ) from None
 
 
 def _stripe_id(value) -> str | None:

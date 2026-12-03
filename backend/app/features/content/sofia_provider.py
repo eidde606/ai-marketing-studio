@@ -1,4 +1,5 @@
 """OpenAI provider adapter for Sebastián's business conversations."""
+
 import json
 
 from openai import OpenAI
@@ -17,6 +18,7 @@ from .input_limits import (
 load_application_environment(Path(__file__).resolve().parents[3] / ".env")
 
 client = OpenAI()
+
 
 def _profile(business: BusinessProfile) -> dict[str, object]:
     return {
@@ -54,8 +56,7 @@ def _instructions(language: str) -> str:
 
 def _input(business: BusinessProfile, messages: list[Message]) -> list[dict[str, str]]:
     conversation = [
-        {"role": message.role, "content": message.content}
-        for message in messages
+        {"role": message.role, "content": message.content} for message in messages
     ]
     return [
         {
@@ -99,7 +100,10 @@ def chat_with_sofia(
         max_output_tokens=MAX_OUTPUT_TOKENS,
     )
 
-    if not response.output_text or getattr(response, "status", "completed") != "completed":
+    if (
+        not response.output_text
+        or getattr(response, "status", "completed") != "completed"
+    ):
         raise ValueError("Sebastián returned an empty response")
 
     return response.output_text.strip()

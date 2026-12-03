@@ -1,4 +1,5 @@
 """HTTP contracts and application error translation."""
+
 from fastapi import APIRouter, Body, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -22,7 +23,9 @@ def generate_content(
     db: Session = Depends(get_db),
 ):
     try:
-        return service.generate_content(business_id=business_id, db=db, principal=principal, request=request)
+        return service.generate_content(
+            business_id=business_id, db=db, principal=principal, request=request
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
 
@@ -34,7 +37,9 @@ def list_sofia_conversations(
     db: Session = Depends(get_db),
 ):
     try:
-        return service.list_sofia_conversations(business_id=business_id, db=db, principal=principal)
+        return service.list_sofia_conversations(
+            business_id=business_id, db=db, principal=principal
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
 
@@ -50,7 +55,8 @@ def get_sofia_conversation(
         return service.get_sofia_conversation(
             business_id=business_id,
             conversation_id=conversation_id,
-            db=db, principal=principal,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -63,7 +69,9 @@ def get_latest_sofia_conversation(
     db: Session = Depends(get_db),
 ):
     try:
-        return service.get_latest_sofia_conversation(business_id=business_id, db=db, principal=principal)
+        return service.get_latest_sofia_conversation(
+            business_id=business_id, db=db, principal=principal
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
 
@@ -76,7 +84,9 @@ def sofia_chat(
     db: Session = Depends(get_db),
 ):
     try:
-        return service.sofia_chat(business_id=business_id, request=request, db=db, principal=principal)
+        return service.sofia_chat(
+            business_id=business_id, request=request, db=db, principal=principal
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
 
@@ -96,13 +106,16 @@ def generate_sofia_conversation_draft(
             request=request,
             business_id=business_id,
             conversation_id=conversation_id,
-            db=db, principal=principal,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
 
 
-@router.delete("/businesses/{business_id}/sofia/conversations/{conversation_id}", status_code=204)
+@router.delete(
+    "/businesses/{business_id}/sofia/conversations/{conversation_id}", status_code=204
+)
 def delete_sofia_conversation(
     business_id: str,
     conversation_id: str,
@@ -110,7 +123,9 @@ def delete_sofia_conversation(
     db: Session = Depends(get_db),
 ):
     try:
-        service.delete_sofia_conversation(business_id, conversation_id, db=db, principal=principal)
+        service.delete_sofia_conversation(
+            business_id, conversation_id, db=db, principal=principal
+        )
         return Response(status_code=204)
     except ApplicationError as exc:
         raise http_error(exc) from exc

@@ -1,4 +1,5 @@
 """Facebook OAuth and Page-selection HTTP endpoints."""
+
 import os
 from urllib.parse import urlsplit
 

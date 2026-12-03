@@ -1,4 +1,5 @@
 """Resumable onboarding operations with atomic workspace activation."""
+
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -64,7 +65,9 @@ def get_progress(db: Session, principal: AuthenticatedPrincipal):
 
 
 @rollback_on_failure
-def save_progress(db: Session, principal: AuthenticatedPrincipal, request: OnboardingUpdate):
+def save_progress(
+    db: Session, principal: AuthenticatedPrincipal, request: OnboardingUpdate
+):
     user = _lock_user(db, principal)
     progress = _progress(db, user.id, create=True)
     progress.current_step = request.current_step
@@ -85,7 +88,9 @@ def activate_workspace(
     if progress.business_id is not None:
         business = repository.owned_business(db, progress.business_id, user.id)
         if business is None:
-            raise ApplicationError(ErrorKind.CONFLICT, "Onboarding workspace is unavailable")
+            raise ApplicationError(
+                ErrorKind.CONFLICT, "Onboarding workspace is unavailable"
+            )
         return business
 
     profile = request.business_profile
@@ -101,9 +106,13 @@ def activate_workspace(
         "conversation_language": request.conversation_language or "en",
     }
     account_repository.save_preferences_for_identity(db, principal, languages)
-    context = access.require_permission(db, principal, business.id, Permission.EDIT_BUSINESS)
+    context = access.require_permission(
+        db, principal, business.id, Permission.EDIT_BUSINESS
+    )
     account_repository.save_business_preferences_scoped(
-        db, context, request.marketing_content_language or "en",
+        db,
+        context,
+        request.marketing_content_language or "en",
     )
 
     progress.business_id = business.id
@@ -140,18 +149,28 @@ def update_tutorial_status(
     }
 
 
-def entitlement_status(db: Session, principal: AuthenticatedPrincipal, business_id: str):
+def entitlement_status(
+    db: Session, principal: AuthenticatedPrincipal, business_id: str
+):
     context = access.require_permission(db, principal, business_id, Permission.READ)
     status = entitlement_service.usage_for_business(
-        db, business_id, context=context,
+        db,
+        business_id,
+        context=context,
     )
     if status is not None:
-        status["usage"]["heygen_generations"]["used"] = heygen_usage_service.attempt_count(
-            db, principal, business_id,
+        status["usage"]["heygen_generations"]["used"] = (
+            heygen_usage_service.attempt_count(
+                db,
+                principal,
+                business_id,
+            )
         )
         return status
     return {
-        "status": "operator_granted" if entitlement_service.is_operator(principal) else "unavailable",
+        "status": "operator_granted"
+        if entitlement_service.is_operator(principal)
+        else "unavailable",
         "provider_status": None,
         "trial_started_at": None,
         "trial_expires_at": None,

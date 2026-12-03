@@ -1,4 +1,5 @@
 """OpenAI image-generation adapter with private-storage output."""
+
 import base64
 import os
 from io import BytesIO
@@ -96,9 +97,7 @@ def edit_marketing_image(
 
     # OpenAI accepts image uploads as file-like objects.
     original_image = BytesIO(original_image_bytes)
-    original_image.name = (
-        f"original.{image_file_extension(original_image_bytes)}"
-    )
+    original_image.name = f"original.{image_file_extension(original_image_bytes)}"
 
     prompt = (
         "Edit the supplied marketing image according to the "

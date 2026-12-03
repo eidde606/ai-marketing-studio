@@ -60,11 +60,7 @@ def test_development_launcher_discards_inherited_production_configuration(tmp_pa
         "'AI_MARKETING_STUDIO_ENV', 'PYTHON_DOTENV_DISABLED'); "
         "print(json.dumps({key: os.environ.get(key) for key in keys}))"
     )
-    command = (
-        'source "$1"; '
-        'load_development_environment "$2"; '
-        '"$3" -c "$4"'
-    )
+    command = 'source "$1"; load_development_environment "$2"; "$3" -c "$4"'
     inherited_environment = {
         "PATH": os.environ.get("PATH", ""),
         "HOME": str(Path.home()),

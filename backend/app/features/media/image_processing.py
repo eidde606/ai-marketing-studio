@@ -37,9 +37,7 @@ def _open_image(image_bytes: bytes, *, max_bytes: int) -> Image.Image:
                     "Only JPEG, PNG, and WebP images are supported."
                 )
             if getattr(image, "n_frames", 1) != 1:
-                raise ImageValidationError(
-                    "Animated images are not supported."
-                )
+                raise ImageValidationError("Animated images are not supported.")
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 raise ImageValidationError(
                     "Image dimensions exceed the supported limit."
@@ -60,9 +58,7 @@ def _open_image(image_bytes: bytes, *, max_bytes: int) -> Image.Image:
         UnidentifiedImageError,
         ValueError,
     ) as exc:
-        raise ImageValidationError(
-            "Upload a valid JPEG, PNG, or WebP image."
-        ) from exc
+        raise ImageValidationError("Upload a valid JPEG, PNG, or WebP image.") from exc
     finally:
         if image is not None:
             image.close()
@@ -72,9 +68,7 @@ def _validate_instagram_dimensions(image: Image.Image) -> None:
     width, height = image.size
     ratio = width / height
     if width < MIN_INSTAGRAM_IMAGE_WIDTH:
-        raise ImageValidationError(
-            "Instagram images must be at least 320 pixels wide."
-        )
+        raise ImageValidationError("Instagram images must be at least 320 pixels wide.")
     if not MIN_INSTAGRAM_ASPECT_RATIO <= ratio <= MAX_INSTAGRAM_ASPECT_RATIO:
         raise ImageValidationError(
             "Instagram image aspect ratio must be between 4:5 and 1.91:1."
@@ -84,9 +78,7 @@ def _validate_instagram_dimensions(image: Image.Image) -> None:
 def validate_instagram_jpeg(image_bytes: bytes) -> None:
     """Reject JPEGs that do not meet Instagram feed image constraints."""
     if len(image_bytes) > MAX_INSTAGRAM_IMAGE_BYTES:
-        raise ImageValidationError(
-            "Instagram images must be 8 MB or smaller."
-        )
+        raise ImageValidationError("Instagram images must be 8 MB or smaller.")
     image = _open_image(image_bytes, max_bytes=MAX_INSTAGRAM_IMAGE_BYTES)
     try:
         if image.format != "JPEG":
@@ -115,9 +107,7 @@ def normalize_instagram_jpeg(image_bytes: bytes) -> bytes:
     try:
         _validate_instagram_dimensions(image)
         if image.width > MAX_INSTAGRAM_IMAGE_WIDTH:
-            height = round(
-                image.height * MAX_INSTAGRAM_IMAGE_WIDTH / image.width
-            )
+            height = round(image.height * MAX_INSTAGRAM_IMAGE_WIDTH / image.width)
             resized = image.resize(
                 (MAX_INSTAGRAM_IMAGE_WIDTH, height),
                 Image.Resampling.LANCZOS,

@@ -1,4 +1,5 @@
 """Offline characterization of conversation persistence and rollback."""
+
 from unittest.mock import Mock
 
 import pytest
@@ -15,14 +16,18 @@ from app.models import Business, Conversation, ConversationMessage, Draft
 
 def businesses(engine):
     with Session(engine) as db:
-        db.add_all([
-            Business(id="a", name="Negocio A"),
-            Business(id="b", name="Negocio B"),
-        ])
+        db.add_all(
+            [
+                Business(id="a", name="Negocio A"),
+                Business(id="b", name="Negocio B"),
+            ]
+        )
         db.flush()
         principal = grant_test_owner(db, ["a", "b"])
         grant_test_active_entitlement(
-            db, ["a", "b"], owner_user_id=principal.user_id,
+            db,
+            ["a", "b"],
+            owner_user_id=principal.user_id,
         )
         db.commit()
 
@@ -97,11 +102,13 @@ def test_chat_failure_rolls_back_only_pending_messages(
         with Session(engine) as db:
             db.add(Conversation(id="conversation", business_id="a"))
             db.flush()
-            db.add(ConversationMessage(
-                conversation_id="conversation",
-                role="user",
-                content="Anterior",
-            ))
+            db.add(
+                ConversationMessage(
+                    conversation_id="conversation",
+                    role="user",
+                    content="Anterior",
+                )
+            )
             db.commit()
         request["conversation_id"] = "conversation"
     monkeypatch.setattr(
@@ -114,7 +121,9 @@ def test_chat_failure_rolls_back_only_pending_messages(
     with Session(engine) as db:
         assert len(db.scalars(select(Conversation)).all()) == int(existing)
         messages = db.scalars(select(ConversationMessage)).all()
-        assert [message.content for message in messages] == (["Anterior"] if existing else [])
+        assert [message.content for message in messages] == (
+            ["Anterior"] if existing else []
+        )
 
 
 def test_conversation_generation_failure_does_not_create_draft(
@@ -126,7 +135,11 @@ def test_conversation_generation_failure_does_not_create_draft(
     with Session(engine) as db:
         db.add(Conversation(id="conversation", business_id="a"))
         db.flush()
-        db.add(ConversationMessage(conversation_id="conversation", role="user", content="Café"))
+        db.add(
+            ConversationMessage(
+                conversation_id="conversation", role="user", content="Café"
+            )
+        )
         db.commit()
     monkeypatch.setattr(
         "app.features.content.generation_service.generate_marketing_content",
@@ -137,7 +150,9 @@ def test_conversation_generation_failure_does_not_create_draft(
         json={"idempotency_key": "generation-failure"},
     )
     assert result.status_code == 502
-    assert result.json() == {"detail": "Sebastián and Valeria could not generate the draft"}
+    assert result.json() == {
+        "detail": "Sebastián and Valeria could not generate the draft"
+    }
     with Session(engine) as db:
         assert db.scalars(select(Draft)).all() == []
         assert len(db.scalars(select(ConversationMessage)).all()) == 1

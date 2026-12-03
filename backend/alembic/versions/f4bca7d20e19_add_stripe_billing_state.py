@@ -3,6 +3,7 @@
 Revision ID: f4bca7d20e19
 Revises: b8c2f7419d60
 """
+
 from alembic import op
 import sqlalchemy as sa
 
@@ -41,7 +42,9 @@ def upgrade():
     op.add_column(
         "customer_entitlements",
         sa.Column(
-            "cancel_at_period_end", sa.Boolean(), nullable=False,
+            "cancel_at_period_end",
+            sa.Boolean(),
+            nullable=False,
             server_default=sa.false(),
         ),
     )
@@ -60,7 +63,9 @@ def upgrade():
         sa.Column("event_id", sa.String(255), primary_key=True),
         sa.Column("event_type", sa.String(100), nullable=False),
         sa.Column(
-            "processed_at", sa.DateTime(timezone=True), nullable=False,
+            "processed_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
             server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
     )

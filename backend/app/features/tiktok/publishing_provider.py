@@ -1,4 +1,5 @@
 """TikTok publishing API adapter."""
+
 import httpx
 
 TIKTOK_API_URL = "https://open.tiktokapis.com/v2"

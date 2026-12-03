@@ -1,4 +1,5 @@
 """Authenticated TikTok publishing and verification endpoints."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -57,7 +58,9 @@ async def verify_tiktok_publication(
 ):
     try:
         return await publishing_service.verify_publication(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

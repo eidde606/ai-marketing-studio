@@ -12,6 +12,7 @@ class SofiaChatRequest(BaseModel):
 
 class AIGenerationRequest(BaseModel):
     """Language overrides do not grant access or select a different tenant."""
+
     model_config = ConfigDict(extra="forbid")
     conversation_language: Language | None = None
     marketing_content_language: Language | None = None

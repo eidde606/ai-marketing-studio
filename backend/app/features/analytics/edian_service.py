@@ -1,4 +1,5 @@
 """Explicit, quota-limited Edian interpretation of verified Facebook metrics."""
+
 import asyncio
 import hashlib
 import json
@@ -35,24 +36,37 @@ def _safe_provider_label(value: object) -> str:
 
 def _validate_idempotency_replay(db, context, principal, key, locale):
     organization = entitlements_repository.organization_for_business_scoped(
-        db, context,
+        db,
+        context,
     )
     if organization is None:
-        raise ApplicationError(ErrorKind.FORBIDDEN, "Customer organization is unavailable")
+        raise ApplicationError(
+            ErrorKind.FORBIDDEN, "Customer organization is unavailable"
+        )
     reservation = entitlements_repository.usage_reservation_by_key_scoped(
-        db, context, "edian_analysis", key,
+        db,
+        context,
+        "edian_analysis",
+        key,
     )
     if reservation is None:
         return None
-    if reservation.business_id != context.business_id or reservation.user_id != principal.user_id:
-        raise ApplicationError(ErrorKind.CONFLICT, "This idempotency key was already used")
+    if (
+        reservation.business_id != context.business_id
+        or reservation.user_id != principal.user_id
+    ):
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "This idempotency key was already used"
+        )
     if reservation.status != "succeeded" or not reservation.result_id:
         raise ApplicationError(
             ErrorKind.CONFLICT,
             "This request was already processed; use a new idempotency key",
         )
     analysis = repository.edian_analysis_by_id_scoped(
-        db, context, reservation.result_id,
+        db,
+        context,
+        reservation.result_id,
     )
     if analysis is None or analysis.status != "succeeded" or not analysis.result:
         raise ApplicationError(
@@ -60,7 +74,9 @@ def _validate_idempotency_replay(db, context, principal, key, locale):
             "This request was already processed; use a new idempotency key",
         )
     if analysis.result.get("locale") != locale:
-        raise ApplicationError(ErrorKind.CONFLICT, "This idempotency key was already used")
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "This idempotency key was already used"
+        )
     return {**analysis.result, "reused": True}
 
 
@@ -79,10 +95,17 @@ async def analyze_business(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, object]:
     context = access.require_permission(
-        db, principal, business_id, Permission.USE_EDIAN,
+        db,
+        principal,
+        business_id,
+        Permission.USE_EDIAN,
     )
     replay = _validate_idempotency_replay(
-        db, context, principal, idempotency_key, locale,
+        db,
+        context,
+        principal,
+        idempotency_key,
+        locale,
     )
     if replay is not None:
         return replay
@@ -90,10 +113,13 @@ async def analyze_business(
     published = [
         draft
         for draft in drafts_repository.list_drafts_scoped(
-            db, context, include_deleted_published=True, limit=100,
+            db,
+            context,
+            include_deleted_published=True,
+            limit=100,
         )
         if draft.facebook_publish_status == "published" and draft.facebook_post_id
-    ][: _MAX_POSTS]
+    ][:_MAX_POSTS]
     if not published:
         return {
             "status": "no_data",
@@ -121,7 +147,9 @@ async def analyze_business(
     for draft in published:
         try:
             response = await facebook_post_analytics(
-                draft.id, db=db, principal=principal,
+                draft.id,
+                db=db,
+                principal=principal,
             )
         except ApplicationError as exc:
             if exc.kind != ErrorKind.UPSTREAM_FAILURE:
@@ -160,9 +188,7 @@ async def analyze_business(
 
     summary_metrics: dict[str, dict[str, int | None]] = {}
     for name in _METRICS:
-        available = [
-            row[name] for row in values_by_post if name in row
-        ]
+        available = [row[name] for row in values_by_post if name in row]
         summary_metrics[name] = {
             "total": sum(available) if available else None,
             "posts_with_data": len(available),
@@ -189,15 +215,26 @@ async def analyze_business(
 
     access.require_permission(db, principal, business_id, Permission.USE_EDIAN)
     organization = entitlements_repository.organization_for_business_scoped(
-        db, context, lock=True,
+        db,
+        context,
+        lock=True,
     )
     if organization is None:
-        raise ApplicationError(ErrorKind.FORBIDDEN, "Customer organization is unavailable")
+        raise ApplicationError(
+            ErrorKind.FORBIDDEN, "Customer organization is unavailable"
+        )
     context = access.require_permission(
-        db, principal, business_id, Permission.USE_EDIAN,
+        db,
+        principal,
+        business_id,
+        Permission.USE_EDIAN,
     )
     replay = _validate_idempotency_replay(
-        db, context, principal, idempotency_key, locale,
+        db,
+        context,
+        principal,
+        idempotency_key,
+        locale,
     )
     if replay is not None:
         Transactions(db).rollback()
@@ -226,7 +263,11 @@ async def analyze_business(
         if replayed:
             Transactions(db).rollback()
             replay = _validate_idempotency_replay(
-                db, context, principal, idempotency_key, locale,
+                db,
+                context,
+                principal,
+                idempotency_key,
+                locale,
             )
             if replay is not None:
                 return replay
@@ -249,10 +290,17 @@ async def analyze_business(
     except IntegrityError:
         Transactions(db).rollback()
         context = access.require_permission(
-            db, principal, business_id, Permission.USE_EDIAN,
+            db,
+            principal,
+            business_id,
+            Permission.USE_EDIAN,
         )
         replay = _validate_idempotency_replay(
-            db, context, principal, idempotency_key, locale,
+            db,
+            context,
+            principal,
+            idempotency_key,
+            locale,
         )
         if replay is not None:
             return replay
@@ -279,10 +327,15 @@ async def analyze_business(
 
     try:
         interpretation = await asyncio.to_thread(
-            edian_provider.interpret_metrics, snapshot, locale,
+            edian_provider.interpret_metrics,
+            snapshot,
+            locale,
         )
         context = access.require_permission(
-            db, principal, business_id, Permission.USE_EDIAN,
+            db,
+            principal,
+            business_id,
+            Permission.USE_EDIAN,
         )
         result = {
             "status": "ready",
@@ -295,16 +348,20 @@ async def analyze_business(
         }
         cached = repository.edian_analysis_scoped(db, context, fingerprint, lock=True)
         if cached is None:
-            raise ApplicationError(ErrorKind.CONFLICT, "Edian analysis record is unavailable")
+            raise ApplicationError(
+                ErrorKind.CONFLICT, "Edian analysis record is unavailable"
+            )
         cached.status = "succeeded"
         cached.result = result
         repository.flush(db)
         entitlements.finish_usage(
-            db, reservation_id, succeeded=True, result_id=cached.id,
+            db,
+            reservation_id,
+            succeeded=True,
+            result_id=cached.id,
         )
         return result
     except APIStatusError as exc:
-
         logger.warning(
             "Edian OpenAI request failed: status=%s code=%s param=%s "
             "type=%s request_id=%s",
@@ -320,7 +377,8 @@ async def analyze_business(
             cached.result = None
         if 400 <= exc.status_code < 500:
             entitlements.release_usage_for_nonbillable_failure(
-                db, [reservation_id],
+                db,
+                [reservation_id],
             )
         else:
             entitlements.finish_usage(db, reservation_id, succeeded=False)

@@ -347,11 +347,24 @@ build.
 
 ### Python code quality
 
-The backend currently has no active Python formatter, linter, or static type
-checker; `alembic.ini` contains only commented hook examples. For AMS-003,
-establish Ruff as the formatter and linter in `pyproject.toml`, agree on its rule
-set, and add `ruff check` and `ruff format --check` to CI. Assess a Python type
-checker separately rather than introducing one as part of this cleanup.
+Ruff is configured in `pyproject.toml` and pinned with pytest in
+`requirements-dev.txt`. From the repository root, install both runtime and
+development requirements:
+
+```bash
+python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+```
+
+From `backend`, run:
+
+```bash
+ruff check .
+ruff format --check .
+```
+
+No Python type checker is configured; assess one separately rather than
+introducing it as part of CI setup. See [`docs/CI.md`](../docs/CI.md) for all
+local CI-equivalent commands and required GitHub branch-protection checks.
 
 ### PostgreSQL integration tests
 

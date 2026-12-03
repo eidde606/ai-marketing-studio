@@ -1,4 +1,5 @@
 """HeyGen asset selection response shapes."""
+
 from datetime import datetime
 from typing import Literal
 

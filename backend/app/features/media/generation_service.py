@@ -1,4 +1,5 @@
 """Durable, idempotent submission and tracking for HeyGen video jobs."""
+
 import hashlib
 import hmac
 import json
@@ -150,7 +151,11 @@ def _update_attempt(
         if context is None:
             raise TypeError("Authorized HeyGen updates require tenant context")
         context = access.require_permission(
-            db, principal, context.business_id, Permission.GENERATE_MEDIA, lock=True,
+            db,
+            principal,
+            context.business_id,
+            Permission.GENERATE_MEDIA,
+            lock=True,
         )
         draft, attempt = repository.lock_attempt_scoped(db, context, attempt_id)
     elif isinstance(context, TrustedTenantContext):
@@ -168,9 +173,8 @@ def _update_attempt(
 
     if expected_status is not None and attempt.status != expected_status:
         return attempt
-    if (
-        expected_updated_at is not None
-        and _utc(attempt.updated_at) != _utc(expected_updated_at)
+    if expected_updated_at is not None and _utc(attempt.updated_at) != _utc(
+        expected_updated_at
     ):
         return attempt
     if expected_lease_until is not None:
@@ -225,7 +229,9 @@ def _update_attempt(
                 draft_values = {
                     "media_type": "video",
                     "video_status": (
-                        "completed" if attempt.storage_status == "STORED" else "uploading"
+                        "completed"
+                        if attempt.storage_status == "STORED"
+                        else "uploading"
                     ),
                     "video_generation_id": next_provider_id,
                 }
@@ -425,12 +431,19 @@ def submit_generation(
     request: HeyGenGenerationRequest,
 ) -> dict:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     if context.business_id != business_id:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
     context = require_generation_assets(
-        db, principal, business_id, request.avatar_id, request.voice_id,
+        db,
+        principal,
+        business_id,
+        request.avatar_id,
+        request.voice_id,
         lock=True,
     )
     now = _now()
@@ -447,7 +460,10 @@ def submit_generation(
         raise _failure(ErrorKind.CONFLICT, "Image generation is already active")
 
     active = repository.active_attempt_for_draft_scoped(
-        db, context, draft_id, lock=True,
+        db,
+        context,
+        draft_id,
+        lock=True,
     )
     if active is not None:
         if active.request_fingerprint != fingerprint:
@@ -507,7 +523,10 @@ def submit_generation(
         )
 
     if not request.confirmed_paid_generation:
-        raise _failure(ErrorKind.INVALID_INPUT, "Confirm paid video generation before creating an AI video job")
+        raise _failure(
+            ErrorKind.INVALID_INPUT,
+            "Confirm paid video generation before creating an AI video job",
+        )
     # Asset authorization holds the business lock; count and insert are atomic
     # across drafts/tabs. Existing attempts above retain their recovery path.
     usage_service.require_capacity(db, context, request.script)
@@ -568,7 +587,10 @@ def get_latest_generation(
     draft_id: str,
 ) -> dict:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.READ,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
     )
     if context.business_id != business_id:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
@@ -595,7 +617,10 @@ def get_latest_generation(
                 return _response(attempt)
             return _response(attempt)
         attempt = refresh_attempt_status(
-            db, attempt, principal=principal, context=context,
+            db,
+            attempt,
+            principal=principal,
+            context=context,
         )
     except CompletionProcessingError as exc:
         raise _failure(
@@ -639,7 +664,11 @@ def _set_storage_retry(
         if context is None:
             raise TypeError("Authorized HeyGen updates require tenant context")
         context = access.require_permission(
-            db, principal, context.business_id, Permission.GENERATE_MEDIA, lock=True,
+            db,
+            principal,
+            context.business_id,
+            Permission.GENERATE_MEDIA,
+            lock=True,
         )
         _, attempt = repository.lock_attempt_scoped(db, context, attempt_id)
     elif context is not None:
@@ -688,7 +717,11 @@ def _claim_storage(
         if context is None:
             raise TypeError("Authorized HeyGen updates require tenant context")
         context = access.require_permission(
-            db, principal, context.business_id, Permission.GENERATE_MEDIA, lock=True,
+            db,
+            principal,
+            context.business_id,
+            Permission.GENERATE_MEDIA,
+            lock=True,
         )
         draft, attempt = repository.lock_attempt_scoped(db, context, attempt_id)
     elif context is not None:
@@ -774,7 +807,10 @@ def _store_completed_video(
     context: TenantAccess | TrustedTenantContext | None = None,
 ) -> HeyGenGenerationAttempt:
     claim = _claim_storage(
-        db, attempt.id, principal=principal, context=context,
+        db,
+        attempt.id,
+        principal=principal,
+        context=context,
     )
     if claim is None:
         fresh = (
@@ -786,9 +822,7 @@ def _store_completed_video(
     claimed, lease_until = claim
     # Expired workers may still upload; isolate each claim's object so they
     # cannot overwrite a successor's video after losing the database lease.
-    claim_path = (
-        f"businesses/{claimed.business_id}/heygen/{claimed.id}/{uuid4()}.mp4"
-    )
+    claim_path = f"businesses/{claimed.business_id}/heygen/{claimed.id}/{uuid4()}.mp4"
 
     try:
         video_url = _validate_provider_video(claimed, provider_resource)
@@ -811,7 +845,11 @@ def _store_completed_video(
             raise ValueError("Storage returned an unexpected video path.")
     except Exception as exc:
         _set_storage_retry(
-            db, claimed.id, lease_until, principal=principal, context=context,
+            db,
+            claimed.id,
+            lease_until,
+            principal=principal,
+            context=context,
         )
         raise CompletionProcessingError(
             "Unable to download or store the completed HeyGen video."
@@ -821,7 +859,11 @@ def _store_completed_video(
         if context is None:
             raise TypeError("Authorized HeyGen updates require tenant context")
         context = access.require_permission(
-            db, principal, context.business_id, Permission.GENERATE_MEDIA, lock=True,
+            db,
+            principal,
+            context.business_id,
+            Permission.GENERATE_MEDIA,
+            lock=True,
         )
         draft, current = repository.lock_attempt_scoped(db, context, claimed.id)
     elif context is not None:
@@ -845,7 +887,11 @@ def _store_completed_video(
 
     if _utc(lease_until) <= _now():
         _set_storage_retry(
-            db, current.id, lease_until, principal=principal, context=context,
+            db,
+            current.id,
+            lease_until,
+            principal=principal,
+            context=context,
         )
         return current
     if not _can_attach_video(db, draft, current, context):
@@ -949,8 +995,7 @@ def refresh_attempt_status(
     }
     mapped_status = status_map.get(status)
     if mapped_status and (
-        mapped_status != attempt.status
-        or attempt.provider_video_id is None
+        mapped_status != attempt.status or attempt.provider_video_id is None
     ):
         attempt = _update_attempt(
             db,
@@ -965,7 +1010,11 @@ def refresh_attempt_status(
         )
     if mapped_status == "COMPLETED":
         attempt = _store_completed_video(
-            db, attempt, resource, principal=principal, context=context,
+            db,
+            attempt,
+            resource,
+            principal=principal,
+            context=context,
         )
     return attempt
 

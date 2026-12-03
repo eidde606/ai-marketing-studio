@@ -34,9 +34,7 @@ def create_account(engine, business_id: str, **overrides) -> str:
 
 def load_account(engine, account_id: str) -> SocialAccount:
     with Session(engine) as db:
-        return db.scalar(
-            select(SocialAccount).where(SocialAccount.id == account_id)
-        )
+        return db.scalar(select(SocialAccount).where(SocialAccount.id == account_id))
 
 
 def test_tiktok_valid_access_token_is_decrypted_without_refresh(
@@ -70,9 +68,14 @@ def test_tiktok_valid_access_token_is_decrypted_without_refresh(
             refresh,
         )
 
-        token = asyncio.run(get_valid_access_token(
-            account.id, business_id=business.id, principal=principal, db=db,
-        ))
+        token = asyncio.run(
+            get_valid_access_token(
+                account.id,
+                business_id=business.id,
+                principal=principal,
+                db=db,
+            )
+        )
 
     assert token == "valid"
     refresh.assert_not_awaited()
@@ -107,9 +110,14 @@ def test_tiktok_member_cannot_refresh_account_credentials(isolated_client, monke
         )
 
         with pytest.raises(ApplicationError) as raised:
-            asyncio.run(get_valid_access_token(
-                account.id, business_id=business.id, principal=principal, db=db,
-            ))
+            asyncio.run(
+                get_valid_access_token(
+                    account.id,
+                    business_id=business.id,
+                    principal=principal,
+                    db=db,
+                )
+            )
 
     assert raised.value.kind is ErrorKind.FORBIDDEN
     refresh.assert_not_awaited()
@@ -133,7 +141,6 @@ def test_tiktok_expiring_token_refreshes_and_persists_rotated_credentials(
         token_expires_at=datetime.now(timezone.utc) + timedelta(minutes=4),
     )
     with Session(engine) as db:
-        account = db.get(SocialAccount, account_id)
         principal = grant_test_owner(db, [business_id])
         monkeypatch.setattr(
             "app.features.tiktok.service.decrypt_token",
@@ -143,19 +150,26 @@ def test_tiktok_expiring_token_refreshes_and_persists_rotated_credentials(
             "app.features.tiktok.service.encrypt_token",
             lambda token: f"encrypted:{token}",
         )
-        refresh = AsyncMock(return_value={
-            "access_token": "new-access",
-            "refresh_token": "new-refresh",
-            "expires_in": 3600,
-        })
+        refresh = AsyncMock(
+            return_value={
+                "access_token": "new-access",
+                "refresh_token": "new-refresh",
+                "expires_in": 3600,
+            }
+        )
         monkeypatch.setattr(
             "app.features.tiktok.provider.refresh_tiktok_token",
             refresh,
         )
 
-        token = asyncio.run(get_valid_access_token(
-            account_id, business_id=business_id, principal=principal, db=db,
-        ))
+        token = asyncio.run(
+            get_valid_access_token(
+                account_id,
+                business_id=business_id,
+                principal=principal,
+                db=db,
+            )
+        )
 
     assert token == "new-access"
     refresh.assert_awaited_once_with("old-refresh")
@@ -194,9 +208,14 @@ def test_tiktok_expired_token_without_refresh_requires_reconnection(
         )
 
         with pytest.raises(ApplicationError) as raised:
-            asyncio.run(get_valid_access_token(
-                account.id, business_id=business.id, principal=principal, db=db,
-            ))
+            asyncio.run(
+                get_valid_access_token(
+                    account.id,
+                    business_id=business.id,
+                    principal=principal,
+                    db=db,
+                )
+            )
 
     assert raised.value.kind is ErrorKind.CONFLICT
     assert raised.value.detail == "Reconnect your TikTok account"
@@ -244,16 +263,19 @@ def test_tiktok_refresh_failures_require_reconnection_without_saving_tokens(
         )
 
         with pytest.raises(ApplicationError) as raised:
-            asyncio.run(get_valid_access_token(
-                account.id, business_id=business.id, principal=principal, db=db,
-            ))
+            asyncio.run(
+                get_valid_access_token(
+                    account.id,
+                    business_id=business.id,
+                    principal=principal,
+                    db=db,
+                )
+            )
 
         db.refresh(account)
         assert account.encrypted_access_token == "encrypted:expired"
         assert account.encrypted_refresh_token == "encrypted:refresh"
 
     assert raised.value.kind is ErrorKind.CONFLICT
-    assert raised.value.detail == (
-        "TikTok authorization expired. Reconnect TikTok."
-    )
+    assert raised.value.detail == ("TikTok authorization expired. Reconnect TikTok.")
     refresh.assert_awaited_once_with("refresh")

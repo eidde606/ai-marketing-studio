@@ -1,4 +1,5 @@
 """Facebook draft publication and video-verification workflows."""
+
 import logging
 from datetime import datetime, timezone
 
@@ -58,15 +59,22 @@ def _save_claimed_status(
     if published_at is not None:
         values["published_at"] = published_at
     if not repository.save_claimed_publication_scoped(
-        db, context, draft_id, values=values,
+        db,
+        context,
+        draft_id,
+        values=values,
     ):
-        raise _failure(ErrorKind.CONFLICT, "Facebook publication claim is no longer active")
+        raise _failure(
+            ErrorKind.CONFLICT, "Facebook publication claim is no longer active"
+        )
     Transactions(db).commit()
 
 
 def _release_claim(db: Session, context: TenantAccess, draft_id: str) -> None:
     repository.save_claimed_publication_scoped(
-        db, context, draft_id,
+        db,
+        context,
+        draft_id,
         values={"facebook_publish_status": "not_published"},
     )
     Transactions(db).commit()
@@ -80,7 +88,10 @@ def _authorize_claimed_operation(
 ) -> TenantAccess:
     try:
         return access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
         )
     except ApplicationError:
         Transactions(db).rollback()
@@ -95,7 +106,10 @@ async def publish_draft(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
     )
     draft = repository.get_draft_scoped(db, context, draft_id)
     if draft is None:
@@ -106,7 +120,11 @@ async def publish_draft(
     page_id = account.platform_account_id
     transactions = Transactions(db)
     context = access.require_permission(
-        db, principal, draft.business_id, Permission.PUBLISH, lock=True,
+        db,
+        principal,
+        draft.business_id,
+        Permission.PUBLISH,
+        lock=True,
     )
     entitlement_service.assert_publishing_allowed(db, draft.business_id)
     if not repository.claim_publication_scoped(db, context, draft_id):
@@ -119,7 +137,10 @@ async def publish_draft(
 
     context = _authorize_claimed_operation(db, principal, context, draft_id)
     draft = repository.get_draft_scoped(
-        db, context, draft_id, include_deleted=True,
+        db,
+        context,
+        draft_id,
+        include_deleted=True,
     )
     if draft is None:
         _release_claim(db, context, draft_id)
@@ -136,10 +157,9 @@ async def publish_draft(
             raise _failure(ErrorKind.CONFLICT, "A completed MP4 is required")
 
         expected_prefix = f"businesses/{draft.business_id}/"
-        if (
-            not draft.video_url.startswith(expected_prefix)
-            or not draft.video_url.endswith(".mp4")
-        ):
+        if not draft.video_url.startswith(
+            expected_prefix
+        ) or not draft.video_url.endswith(".mp4"):
             _release_claim(db, context, draft_id)
             raise _failure(ErrorKind.INVALID_INPUT, "Invalid video storage path")
 
@@ -209,11 +229,17 @@ async def publish_draft(
                 "Check Facebook before retrying the video",
             ) from exc
         _save_claimed_status(
-            db, context, draft_id, "needs_review",
+            db,
+            context,
+            draft_id,
+            "needs_review",
             post_id=str(video_id),
         )
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
         )
         return {"status": "processing", "facebook_post_id": str(video_id)}
 
@@ -226,10 +252,7 @@ async def publish_draft(
         if image_bytes is not None and not (
             image_bytes.startswith(b"\x89PNG\r\n\x1a\n")
             or image_bytes.startswith(b"\xff\xd8\xff")
-            or (
-                image_bytes.startswith(b"RIFF")
-                and image_bytes[8:12] == b"WEBP"
-            )
+            or (image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP")
         ):
             raise ValueError("Unsupported image data")
     except Exception as exc:
@@ -269,8 +292,7 @@ async def publish_draft(
     except httpx.HTTPStatusError as exc:
         transactions.rollback()
         rejected = (
-            400 <= exc.response.status_code < 500
-            and exc.response.status_code != 429
+            400 <= exc.response.status_code < 500 and exc.response.status_code != 429
         )
         _save_claimed_status(
             db,
@@ -295,8 +317,12 @@ async def publish_draft(
             "Facebook publishing outcome requires review",
         ) from exc
     _save_claimed_status(
-        db, context, draft_id, "published",
-        post_id=str(post_id), published_at=datetime.now(timezone.utc),
+        db,
+        context,
+        draft_id,
+        "published",
+        post_id=str(post_id),
+        published_at=datetime.now(timezone.utc),
     )
     access.require_draft_permission(db, principal, draft_id, Permission.PUBLISH)
     return {"status": "published", "facebook_post_id": str(post_id)}
@@ -309,10 +335,17 @@ async def verify_video(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
+        include_deleted=True,
     )
     draft = repository.get_draft_scoped(
-        db, context, draft_id, include_deleted=True,
+        db,
+        context,
+        draft_id,
+        include_deleted=True,
     )
     if draft is None:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
@@ -336,7 +369,11 @@ async def verify_video(
 
     access_token = decrypt_token(account.encrypted_access_token)
     access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
+        include_deleted=True,
     )
     try:
         result = await get_video_status(
@@ -352,21 +389,33 @@ async def verify_video(
     status = result.get("status", {})
     video_status = status.get("video_status", "") if isinstance(status, dict) else ""
     access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
+        include_deleted=True,
     )
     if video_status == "ready":
         if not repository.save_claimed_publication_scoped(
-            db, context, draft_id,
+            db,
+            context,
+            draft_id,
             expected_status="needs_review",
             values={
                 "facebook_publish_status": "published",
                 "published_at": datetime.now(timezone.utc),
             },
         ):
-            raise _failure(ErrorKind.CONFLICT, "Video is no longer awaiting verification")
+            raise _failure(
+                ErrorKind.CONFLICT, "Video is no longer awaiting verification"
+            )
         Transactions(db).commit()
         access.require_draft_permission(
-            db, principal, draft_id, Permission.PUBLISH, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.PUBLISH,
+            include_deleted=True,
         )
         return {
             "status": "published",
@@ -386,10 +435,17 @@ def reset_publication(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.PUBLISH,
+        db,
+        principal,
+        draft_id,
+        Permission.PUBLISH,
     )
     context = access.require_permission(
-        db, principal, context.business_id, Permission.PUBLISH, lock=True,
+        db,
+        principal,
+        context.business_id,
+        Permission.PUBLISH,
+        lock=True,
     )
     if not repository.reset_publication_scoped(db, context, draft_id):
         Transactions(db).rollback()

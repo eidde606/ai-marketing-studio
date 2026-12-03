@@ -1,4 +1,5 @@
 """Offline test setup. Nothing here changes the application's production config."""
+
 import os
 import socket
 
@@ -8,20 +9,22 @@ import pytest
 
 # Set these before test modules import app.main and construct provider clients.
 # Assignment (not setdefault) prevents inherited production credentials being used.
-os.environ.update({
-    "PYTHON_DOTENV_DISABLED": "1",
-    "DATABASE_URL": "sqlite://",
-    "SUPABASE_URL": "https://supabase.test.invalid",
-    "SUPABASE_SECRET_KEY": "test-only-secret",
-    "SUPABASE_STORAGE_BUCKET": "test-only-bucket",
-    "ALLOWED_USER_ID": "test-authorized-user",
-    "PUBLIC_REGISTRATION_ENABLED": "false",
-    "SUPABASE_GOOGLE_SIGN_IN_ENABLED": "false",
-    "OPENAI_API_KEY": "test-only-openai-key",
-    "HEYGEN_API_KEY": "test-only-heygen-key",
-    "HEYGEN_BUSINESS_ALLOWANCES": '{"business-1":{"max_generations":100,"max_script_characters":5000,"max_concurrent_jobs":10}}',
-    "FRONTEND_BASE_URL": "https://studio.test.invalid",
-})
+os.environ.update(
+    {
+        "PYTHON_DOTENV_DISABLED": "1",
+        "DATABASE_URL": "sqlite://",
+        "SUPABASE_URL": "https://supabase.test.invalid",
+        "SUPABASE_SECRET_KEY": "test-only-secret",
+        "SUPABASE_STORAGE_BUCKET": "test-only-bucket",
+        "ALLOWED_USER_ID": "test-authorized-user",
+        "PUBLIC_REGISTRATION_ENABLED": "false",
+        "SUPABASE_GOOGLE_SIGN_IN_ENABLED": "false",
+        "OPENAI_API_KEY": "test-only-openai-key",
+        "HEYGEN_API_KEY": "test-only-heygen-key",
+        "HEYGEN_BUSINESS_ALLOWANCES": '{"business-1":{"max_generations":100,"max_script_characters":5000,"max_concurrent_jobs":10}}',
+        "FRONTEND_BASE_URL": "https://studio.test.invalid",
+    }
+)
 
 
 @pytest.fixture(autouse=True)
@@ -68,6 +71,7 @@ def isolated_client(tmp_path):
 
     Base.metadata.create_all(engine)
     from tests.tenancy_fixtures import grant_test_owner
+
     with Session(engine) as db:
         principal = grant_test_owner(db)
         db.commit()

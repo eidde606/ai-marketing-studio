@@ -3,6 +3,7 @@
 Revision ID: c8e913a74b02
 Revises: 5dec0375b6f0
 """
+
 from alembic import op
 import sqlalchemy as sa
 
@@ -13,7 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("drafts", sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "drafts", sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True)
+    )
 
 
 def downgrade() -> None:

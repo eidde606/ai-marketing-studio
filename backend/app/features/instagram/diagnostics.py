@@ -23,7 +23,7 @@ def enabled_for_local_development() -> bool:
 
     try:
         database_url = make_url(os.getenv("DATABASE_URL", ""))
-    except (ArgumentError, TypeError, ValueError):
+    except ArgumentError, TypeError, ValueError:
         return False
     return (
         database_url.drivername == "postgresql+psycopg"
@@ -37,8 +37,7 @@ def enabled_for_local_development() -> bool:
 
 def requested_but_unsafe() -> bool:
     return (
-        os.getenv("INSTAGRAM_OAUTH_DIAGNOSTICS_ENABLED", "").strip().lower()
-        == "true"
+        os.getenv("INSTAGRAM_OAUTH_DIAGNOSTICS_ENABLED", "").strip().lower() == "true"
         and not enabled_for_local_development()
     )
 
@@ -50,7 +49,9 @@ def _permission_name(value: object) -> str | None:
 
 
 def _permission_status(value: object) -> str:
-    return value if isinstance(value, str) and value in _PERMISSION_STATUSES else "other"
+    return (
+        value if isinstance(value, str) and value in _PERMISSION_STATUSES else "other"
+    )
 
 
 def _page_id(value: object) -> str | None:
@@ -60,10 +61,9 @@ def _page_id(value: object) -> str | None:
 def _task_names(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
-    return sorted({
-        task for task in value
-        if isinstance(task, str) and _TASK_NAME.fullmatch(task)
-    })
+    return sorted(
+        {task for task in value if isinstance(task, str) and _TASK_NAME.fullmatch(task)}
+    )
 
 
 def _error_code(payload: object) -> int | None:
@@ -99,10 +99,12 @@ async def collect_oauth_diagnostics(
 
     async with httpx.AsyncClient(timeout=20.0) as client:
         if not app_id or not app_secret:
-            result["errors"].append({
-                "endpoint": "debug_token",
-                "category": "app_credentials_unavailable",
-            })
+            result["errors"].append(
+                {
+                    "endpoint": "debug_token",
+                    "category": "app_credentials_unavailable",
+                }
+            )
         else:
             debug_payload = await _request_payload(
                 client,
@@ -111,7 +113,9 @@ async def collect_oauth_diagnostics(
                 authorization=f"Bearer {app_id}|{app_secret}",
                 errors=result["errors"],
             )
-            data = debug_payload.get("data") if isinstance(debug_payload, dict) else None
+            data = (
+                debug_payload.get("data") if isinstance(debug_payload, dict) else None
+            )
             if isinstance(data, dict):
                 token_type = data.get("type")
                 if isinstance(token_type, str) and token_type in _TOKEN_TYPES:
@@ -126,20 +130,27 @@ async def collect_oauth_diagnostics(
                 )
                 scopes = data.get("scopes")
                 if isinstance(scopes, list):
-                    result["debug_scopes"] = sorted({
-                        name for item in scopes
-                        if (name := _permission_name(item)) is not None
-                    })
+                    result["debug_scopes"] = sorted(
+                        {
+                            name
+                            for item in scopes
+                            if (name := _permission_name(item)) is not None
+                        }
+                    )
                 else:
-                    result["errors"].append({
-                        "endpoint": "debug_token",
-                        "category": "scopes_missing",
-                    })
+                    result["errors"].append(
+                        {
+                            "endpoint": "debug_token",
+                            "category": "scopes_missing",
+                        }
+                    )
             elif debug_payload is not None:
-                result["errors"].append({
-                    "endpoint": "debug_token",
-                    "category": "data_missing",
-                })
+                result["errors"].append(
+                    {
+                        "endpoint": "debug_token",
+                        "category": "data_missing",
+                    }
+                )
 
         permissions_payload = await _request_payload(
             client,
@@ -161,14 +172,15 @@ async def collect_oauth_diagnostics(
                 if name is not None:
                     entries.add((name, _permission_status(item.get("status"))))
             result["permissions"] = [
-                {"name": name, "status": status}
-                for name, status in sorted(entries)
+                {"name": name, "status": status} for name, status in sorted(entries)
             ]
         elif permissions_payload is not None:
-            result["errors"].append({
-                "endpoint": "me/permissions",
-                "category": "data_missing",
-            })
+            result["errors"].append(
+                {
+                    "endpoint": "me/permissions",
+                    "category": "data_missing",
+                }
+            )
 
         await _collect_page_list(
             client,
@@ -204,7 +216,7 @@ async def _request_payload(
     if response.is_error:
         try:
             error_code = _error_code(response.json())
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             error_code = None
         error = {
             "endpoint": endpoint,
@@ -218,7 +230,7 @@ async def _request_payload(
 
     try:
         payload = response.json()
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         errors.append({"endpoint": endpoint, "category": "invalid_json"})
         return None
     if not isinstance(payload, dict):
@@ -254,26 +266,32 @@ async def _collect_page_list(
             break
         data = payload.get("data")
         if not isinstance(data, list):
-            result["errors"].append({
-                "endpoint": "me/accounts",
-                "category": "data_missing",
-            })
+            result["errors"].append(
+                {
+                    "endpoint": "me/accounts",
+                    "category": "data_missing",
+                }
+            )
             break
 
         result_count += len(data)
         for item in data:
             if not isinstance(item, dict):
-                result["errors"].append({
-                    "endpoint": "me/accounts",
-                    "category": "invalid_page_record",
-                })
+                result["errors"].append(
+                    {
+                        "endpoint": "me/accounts",
+                        "category": "invalid_page_record",
+                    }
+                )
                 continue
             page_id = _page_id(item.get("id"))
             if page_id is None:
-                result["errors"].append({
-                    "endpoint": "me/accounts",
-                    "category": "invalid_page_id",
-                })
+                result["errors"].append(
+                    {
+                        "endpoint": "me/accounts",
+                        "category": "invalid_page_id",
+                    }
+                )
                 continue
             page_ids.append(page_id)
             page_tasks[page_id] = _task_names(item.get("tasks"))
@@ -293,16 +311,20 @@ async def _collect_page_list(
                 cursor_values = query.get("after")
                 cursor = cursor_values[0] if cursor_values else None
         if not isinstance(cursor, str) or not cursor:
-            result["errors"].append({
-                "endpoint": "me/accounts",
-                "category": "pagination_cursor_missing",
-            })
+            result["errors"].append(
+                {
+                    "endpoint": "me/accounts",
+                    "category": "pagination_cursor_missing",
+                }
+            )
             break
         if cursor in seen_cursors:
-            result["errors"].append({
-                "endpoint": "me/accounts",
-                "category": "pagination_cursor_repeated",
-            })
+            result["errors"].append(
+                {
+                    "endpoint": "me/accounts",
+                    "category": "pagination_cursor_repeated",
+                }
+            )
             break
         seen_cursors.add(cursor)
         after = cursor

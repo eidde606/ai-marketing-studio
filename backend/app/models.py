@@ -34,10 +34,14 @@ class User(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     auth_issuer: Mapped[str] = mapped_column(String(512), nullable=False)
     auth_subject: Mapped[str] = mapped_column(String(255), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -61,12 +65,18 @@ class CustomerOrganization(Base):
         UniqueConstraint("owner_user_id", name="uq_customer_organizations_owner"),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     owner_user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("app_users.id"), nullable=False,
+        String(36),
+        ForeignKey("app_users.id"),
+        nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
     )
 
@@ -76,9 +86,16 @@ class CustomerEntitlement(Base):
 
     __tablename__ = "customer_entitlements"
     __table_args__ = (
-        UniqueConstraint("organization_id", name="uq_customer_entitlements_organization"),
-        UniqueConstraint("stripe_customer_id", name="uq_customer_entitlements_stripe_customer"),
-        UniqueConstraint("stripe_subscription_id", name="uq_customer_entitlements_stripe_subscription"),
+        UniqueConstraint(
+            "organization_id", name="uq_customer_entitlements_organization"
+        ),
+        UniqueConstraint(
+            "stripe_customer_id", name="uq_customer_entitlements_stripe_customer"
+        ),
+        UniqueConstraint(
+            "stripe_subscription_id",
+            name="uq_customer_entitlements_stripe_subscription",
+        ),
         CheckConstraint(
             "status IN ('trialing', 'active', 'past_due', 'canceled', 'expired', 'operator_granted')",
             name="ck_customer_entitlements_status",
@@ -89,35 +106,63 @@ class CustomerEntitlement(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     organization_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("customer_organizations.id"), nullable=False,
+        String(36),
+        ForeignKey("customer_organizations.id"),
+        nullable=False,
     )
     status: Mapped[str] = mapped_column(String(24), nullable=False)
-    trial_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    trial_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    payment_provider_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    trial_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    trial_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    payment_provider_status: Mapped[str | None] = mapped_column(
+        String(40), nullable=True
+    )
     stripe_customer_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    stripe_subscription_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
     stripe_price_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     stripe_event_created_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
-    current_period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     cancel_at_period_end: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false"),
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
     )
     limits: Mapped[dict[str, int]] = mapped_column(
-        JSON, nullable=False, default=dict, server_default=text("'{}'"),
+        JSON,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'"),
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 
@@ -129,7 +174,9 @@ class StripeWebhookEvent(Base):
     event_id: Mapped[str] = mapped_column(String(255), primary_key=True)
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     processed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
     )
 
@@ -140,7 +187,9 @@ class AIUsageReservation(Base):
     __tablename__ = "ai_usage_reservations"
     __table_args__ = (
         UniqueConstraint(
-            "organization_id", "metric", "idempotency_key",
+            "organization_id",
+            "metric",
+            "idempotency_key",
             name="uq_ai_usage_organization_metric_key",
         ),
         CheckConstraint(
@@ -151,26 +200,44 @@ class AIUsageReservation(Base):
             "status IN ('reserved', 'succeeded', 'failed', 'uncertain')",
             name="ck_ai_usage_reservations_status",
         ),
-        Index("ix_ai_usage_reservations_org_metric_status", "organization_id", "metric", "status"),
+        Index(
+            "ix_ai_usage_reservations_org_metric_status",
+            "organization_id",
+            "metric",
+            "status",
+        ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    organization_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("customer_organizations.id"), nullable=False,
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
     )
-    business_id: Mapped[str] = mapped_column(String(36), ForeignKey("businesses.id"), nullable=False)
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("app_users.id"), nullable=False)
+    organization_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("customer_organizations.id"),
+        nullable=False,
+    )
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("app_users.id"), nullable=False
+    )
     metric: Mapped[str] = mapped_column(String(32), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="reserved")
     result_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 
@@ -180,7 +247,8 @@ class EdianAnalysis(Base):
     __tablename__ = "edian_analyses"
     __table_args__ = (
         UniqueConstraint(
-            "business_id", "input_fingerprint",
+            "business_id",
+            "input_fingerprint",
             name="uq_edian_analyses_business_fingerprint",
         ),
         CheckConstraint(
@@ -189,81 +257,144 @@ class EdianAnalysis(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     business_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=False,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=False,
     )
     input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="processing")
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="processing"
+    )
     result: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 
 class OnboardingProgress(Base):
     __tablename__ = "onboarding_progress"
     __table_args__ = (
-        CheckConstraint("current_step BETWEEN 1 AND 6", name="ck_onboarding_progress_step"),
+        CheckConstraint(
+            "current_step BETWEEN 1 AND 6", name="ck_onboarding_progress_step"
+        ),
     )
 
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("app_users.id"), primary_key=True,
+        String(36),
+        ForeignKey("app_users.id"),
+        primary_key=True,
     )
     business_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=True, unique=True,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=True,
+        unique=True,
     )
-    current_step: Mapped[int] = mapped_column(nullable=False, default=1, server_default="1")
+    current_step: Mapped[int] = mapped_column(
+        nullable=False, default=1, server_default="1"
+    )
     data: Mapped[dict[str, object]] = mapped_column(
-        JSON, nullable=False, default=dict, server_default=text("'{}'"),
+        JSON,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'"),
     )
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    tutorial_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    tutorial_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 
 class UserPreferences(Base):
     __tablename__ = "user_preferences"
     __table_args__ = (
-        CheckConstraint("interface_language IN ('en', 'es')", name="ck_user_preferences_interface"),
-        CheckConstraint("conversation_language IN ('en', 'es')", name="ck_user_preferences_conversation"),
+        CheckConstraint(
+            "interface_language IN ('en', 'es')", name="ck_user_preferences_interface"
+        ),
+        CheckConstraint(
+            "conversation_language IN ('en', 'es')",
+            name="ck_user_preferences_conversation",
+        ),
     )
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("app_users.id"), primary_key=True)
-    interface_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
-    conversation_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("app_users.id"), primary_key=True
+    )
+    interface_language: Mapped[str] = mapped_column(
+        String(2), default="en", server_default="en"
+    )
+    conversation_language: Mapped[str] = mapped_column(
+        String(2), default="en", server_default="en"
+    )
 
 
 class BusinessPreferences(Base):
     __tablename__ = "business_preferences"
     __table_args__ = (
-        CheckConstraint("marketing_content_language IN ('en', 'es')", name="ck_business_preferences_content"),
+        CheckConstraint(
+            "marketing_content_language IN ('en', 'es')",
+            name="ck_business_preferences_content",
+        ),
     )
-    business_id: Mapped[str] = mapped_column(String(36), ForeignKey("businesses.id"), primary_key=True)
-    marketing_content_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id"), primary_key=True
+    )
+    marketing_content_language: Mapped[str] = mapped_column(
+        String(2), default="en", server_default="en"
+    )
 
 
 class BusinessMembership(Base):
     __tablename__ = "business_memberships"
     __table_args__ = (
-        UniqueConstraint("business_id", "user_id", name="uq_business_memberships_business_user"),
-        CheckConstraint("role IN ('owner', 'admin', 'member')", name="ck_business_memberships_role"),
-        CheckConstraint("status IN ('active', 'suspended', 'revoked')", name="ck_business_memberships_status"),
+        UniqueConstraint(
+            "business_id", "user_id", name="uq_business_memberships_business_user"
+        ),
+        CheckConstraint(
+            "role IN ('owner', 'admin', 'member')", name="ck_business_memberships_role"
+        ),
+        CheckConstraint(
+            "status IN ('active', 'suspended', 'revoked')",
+            name="ck_business_memberships_status",
+        ),
         Index("ix_business_memberships_user_status", "user_id", "status"),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    business_id: Mapped[str] = mapped_column(String(36), ForeignKey("businesses.id"), nullable=False)
-    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("app_users.id"), nullable=False)
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    business_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("businesses.id"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("app_users.id"), nullable=False
+    )
     role: Mapped[str] = mapped_column(String(20), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -288,7 +419,10 @@ class Business(Base):
         default=lambda: str(uuid4()),
     )
     customer_organization_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("customer_organizations.id"), nullable=True, index=True,
+        String(36),
+        ForeignKey("customer_organizations.id"),
+        nullable=True,
+        index=True,
     )
 
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -328,18 +462,28 @@ class Campaign(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     business_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=False, index=True,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=False,
+        index=True,
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     objective: Mapped[str] = mapped_column(String(2000), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="draft", server_default="draft"
+    )
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
     )
     business: Mapped["Business"] = relationship()
@@ -348,7 +492,9 @@ class Campaign(Base):
 
 class Draft(Base):
     __tablename__ = "drafts"
-    marketing_content_language: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    marketing_content_language: Mapped[str | None] = mapped_column(
+        String(2), nullable=True
+    )
 
     id: Mapped[str] = mapped_column(
         String(36),
@@ -363,7 +509,10 @@ class Draft(Base):
     )
 
     campaign_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("campaigns.id"), nullable=True, index=True,
+        String(36),
+        ForeignKey("campaigns.id"),
+        nullable=True,
+        index=True,
     )
     campaign: Mapped["Campaign | None"] = relationship(back_populates="drafts")
 
@@ -427,7 +576,8 @@ class Draft(Base):
     )
 
     deleted_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     published_at: Mapped[datetime | None] = mapped_column(
@@ -546,22 +696,26 @@ class HeyGenGenerationAttempt(Base):
             "uq_heygen_generation_attempts_active_draft",
             "draft_id",
             unique=True,
-            postgresql_where=text(
-                "status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"
-            ),
-            sqlite_where=text(
-                "status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"
-            ),
+            postgresql_where=text("status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"),
+            sqlite_where=text("status IN ('SUBMITTING', 'UNKNOWN', 'PROCESSING')"),
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     user_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     business_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=False, index=True,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=False,
+        index=True,
     )
     draft_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("drafts.id"), nullable=False, index=True,
+        String(36),
+        ForeignKey("drafts.id"),
+        nullable=False,
+        index=True,
     )
     request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -573,23 +727,31 @@ class HeyGenGenerationAttempt(Base):
     provider_video_id: Mapped[str | None] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     storage_status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="PENDING", server_default="PENDING",
+        String(20),
+        nullable=False,
+        default="PENDING",
+        server_default="PENDING",
     )
     storage_path: Mapped[str | None] = mapped_column(String, nullable=True)
     completion_lease_until: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     first_submitted_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
     submission_lease_until: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
 
 
@@ -602,13 +764,19 @@ class HeyGenWebhookDelivery(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     deduplication_key: Mapped[str] = mapped_column(String(64), nullable=False)
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     provider_video_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     callback_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    processed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class HeyGenAssetAccess(Base):
@@ -639,19 +807,27 @@ class HeyGenAssetAccess(Base):
         Index("ix_heygen_asset_access_business", "business_id", "asset_type"),
     )
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
     asset_type: Mapped[str] = mapped_column(String(20), nullable=False)
     provider_asset_id: Mapped[str] = mapped_column(String(255), nullable=False)
     access_scope: Mapped[str] = mapped_column(String(30), nullable=False)
     business_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=True,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=True,
     )
     assigned_by_user_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("app_users.id"), nullable=True,
+        String(36),
+        ForeignKey("app_users.id"),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
-        default=lambda: datetime.now(timezone.utc), server_default=text("CURRENT_TIMESTAMP"),
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )
 
 
@@ -819,12 +995,15 @@ class InstagramOAuthState(Base):
 
     state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     business_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("businesses.id"), nullable=False,
+        String(36),
+        ForeignKey("businesses.id"),
+        nullable=False,
     )
     user_id: Mapped[str] = mapped_column(String(36), nullable=False)
     facebook_page_id: Mapped[str] = mapped_column(String, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
 
 
@@ -840,17 +1019,22 @@ class InstagramConnection(Base):
     )
 
     business_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("businesses.id"), primary_key=True,
+        String(36),
+        ForeignKey("businesses.id"),
+        primary_key=True,
     )
     instagram_account_id: Mapped[str | None] = mapped_column(String, nullable=True)
     username: Mapped[str | None] = mapped_column(String, nullable=True)
     facebook_page_id: Mapped[str | None] = mapped_column(String, nullable=True)
     encrypted_access_token: Mapped[str | None] = mapped_column(String, nullable=True)
     token_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     granted_permissions: Mapped[list[str]] = mapped_column(
-        JSON, nullable=False, default=list,
+        JSON,
+        nullable=False,
+        default=list,
     )
     status: Mapped[str] = mapped_column(String(40), nullable=False)
     last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)

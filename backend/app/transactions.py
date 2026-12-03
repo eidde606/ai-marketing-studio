@@ -3,6 +3,7 @@
 This deliberately does not create sessions or automatically commit/roll back.
 The request's existing session, identity map and lock lifetime are preserved.
 """
+
 from sqlalchemy.orm import Session
 
 
@@ -31,6 +32,7 @@ def rollback_on_failure(workflow):
     """
     from functools import wraps
     from inspect import signature
+
     parameters = signature(workflow)
 
     @wraps(workflow)
@@ -41,4 +43,5 @@ def rollback_on_failure(workflow):
         except Exception:
             Transactions(db).rollback()
             raise
+
     return run

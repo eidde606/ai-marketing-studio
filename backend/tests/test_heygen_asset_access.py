@@ -13,14 +13,18 @@ def test_private_assets_must_be_explicitly_assigned_and_are_exclusive(
 
     client, engine = isolated_client
     with Session(engine) as db:
-        db.add_all([
-            Business(id="business-a", name="A"),
-            Business(id="business-b", name="B"),
-        ])
+        db.add_all(
+            [
+                Business(id="business-a", name="A"),
+                Business(id="business-b", name="B"),
+            ]
+        )
         db.flush()
         principal = grant_test_owner(db, ["business-a", "business-b"])
         grant_test_active_entitlement(
-            db, ["business-a", "business-b"], owner_user_id=principal.user_id,
+            db,
+            ["business-a", "business-b"],
+            owner_user_id=principal.user_id,
         )
         db.commit()
 
@@ -42,7 +46,6 @@ def test_private_assets_must_be_explicitly_assigned_and_are_exclusive(
 
 
 def test_members_cannot_assign_private_assets(isolated_client):
-    from app.features.access.principal import AuthenticatedPrincipal
     from app.models import Business, BusinessMembership
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -54,9 +57,14 @@ def test_members_cannot_assign_private_assets(isolated_client):
         db.add(business)
         db.flush()
         principal = grant_test_owner(db, [business.id])
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=business.id, user_id=principal.user_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=business.id,
+                user_id=principal.user_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
         business_id = business.id
@@ -73,7 +81,8 @@ def test_members_cannot_assign_private_assets(isolated_client):
 
 
 def test_business_cannot_generate_with_another_business_private_assets(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Business, Draft, HeyGenAssetAccess
@@ -89,27 +98,33 @@ def test_business_cannot_generate_with_another_business_private_assets(
         db.flush()
         principal = grant_test_owner(db, ["business-a", "business-b"])
         grant_test_active_entitlement(
-            db, ["business-a", "business-b"], owner_user_id=principal.user_id,
+            db,
+            ["business-a", "business-b"],
+            owner_user_id=principal.user_id,
         )
-        db.add(Draft(
-            id="draft-business-b",
-            business_id="business-b",
-            title="Video draft",
-            caption="Caption",
-            platform="facebook",
-            status="pending",
-        ))
+        db.add(
+            Draft(
+                id="draft-business-b",
+                business_id="business-b",
+                title="Video draft",
+                caption="Caption",
+                platform="facebook",
+                status="pending",
+            )
+        )
         for asset_type, asset_id in (
             ("avatar", "private-avatar"),
             ("voice", "private-voice"),
         ):
-            db.add(HeyGenAssetAccess(
-                asset_type=asset_type,
-                provider_asset_id=asset_id,
-                access_scope="business_private",
-                business_id="business-a",
-                assigned_by_user_id=principal.user_id,
-            ))
+            db.add(
+                HeyGenAssetAccess(
+                    asset_type=asset_type,
+                    provider_asset_id=asset_id,
+                    access_scope="business_private",
+                    business_id="business-a",
+                    assigned_by_user_id=principal.user_id,
+                )
+            )
         db.commit()
     provider_calls = []
     monkeypatch.setattr(
@@ -132,7 +147,8 @@ def test_business_cannot_generate_with_another_business_private_assets(
 
 
 def test_provider_asset_id_without_assignment_cannot_start_generation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import generation_service
     from app.models import Business, Draft, HeyGenAssetAccess, HeyGenGenerationAttempt
@@ -147,23 +163,29 @@ def test_provider_asset_id_without_assignment_cannot_start_generation(
         db.flush()
         principal = grant_test_owner(db, ["business-1"])
         grant_test_active_entitlement(
-            db, ["business-1"], owner_user_id=principal.user_id,
+            db,
+            ["business-1"],
+            owner_user_id=principal.user_id,
         )
-        db.add(Draft(
-            id="draft-1",
-            business_id="business-1",
-            title="Video draft",
-            caption="Caption",
-            platform="facebook",
-            status="pending",
-        ))
-        db.add(HeyGenAssetAccess(
-            asset_type="voice",
-            provider_asset_id="selected-voice",
-            access_scope="business_private",
-            business_id="business-1",
-            assigned_by_user_id=principal.user_id,
-        ))
+        db.add(
+            Draft(
+                id="draft-1",
+                business_id="business-1",
+                title="Video draft",
+                caption="Caption",
+                platform="facebook",
+                status="pending",
+            )
+        )
+        db.add(
+            HeyGenAssetAccess(
+                asset_type="voice",
+                provider_asset_id="selected-voice",
+                access_scope="business_private",
+                business_id="business-1",
+                assigned_by_user_id=principal.user_id,
+            )
+        )
         db.commit()
     provider_calls = []
     monkeypatch.setattr(

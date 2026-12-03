@@ -22,7 +22,7 @@ _CATEGORY_LABELS = {
 def _mailbox(value: str) -> str | None:
     try:
         mailbox = Address(addr_spec=value)
-    except (ValueError, HeaderParseError):
+    except ValueError, HeaderParseError:
         return None
     return value if mailbox.addr_spec == value else None
 
@@ -86,8 +86,7 @@ def send_contact_email(submission: ContactSubmission) -> None:
     message["To"] = destination
     message["Reply-To"] = submission.email
     message["Subject"] = (
-        f"AI Marketing Studio support: "
-        f"{_CATEGORY_LABELS[submission.category]}"
+        f"AI Marketing Studio support: {_CATEGORY_LABELS[submission.category]}"
     )
     message.set_content(
         "\n".join(

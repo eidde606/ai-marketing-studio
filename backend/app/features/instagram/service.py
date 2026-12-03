@@ -85,7 +85,10 @@ def start_connection(
 ) -> str:
     try:
         return _start_connection(
-            db, business_id, principal, frontend_origin=frontend_origin,
+            db,
+            business_id,
+            principal,
+            frontend_origin=frontend_origin,
         )
     except ApplicationError as exc:
         if exc.kind is ErrorKind.NOT_FOUND:
@@ -96,7 +99,10 @@ def start_connection(
     except ValueError as exc:
         try:
             access.require_permission(
-                db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+                db,
+                principal,
+                business_id,
+                Permission.MANAGE_CONNECTIONS,
             )
         except ApplicationError as authorization_error:
             if authorization_error.kind is ErrorKind.NOT_FOUND:
@@ -115,7 +121,11 @@ def _start_connection(
     frontend_origin: str | None,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     pages = repository.get_connected_facebook_pages_scoped(db, context)
     if not pages:
@@ -140,7 +150,11 @@ def _start_connection(
         ) from exc
 
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     repository.add_oauth_state_scoped(
         db,
@@ -169,10 +183,17 @@ def consume_callback_state(
     business_id, initiator_id, facebook_page_id = identity
     principal = access.resolve_oauth_initiator(db, initiator_id)
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     row = repository.consume_oauth_state_scoped(
-        db, context, state_hash, initiator_id, now,
+        db,
+        context,
+        state_hash,
+        initiator_id,
+        now,
     )
     Transactions(db).commit()
     if row is None:
@@ -191,9 +212,13 @@ def consume_callback_state(
 
 
 def _encode_oauth_state(frontend_origin: str) -> str:
-    encoded_origin = base64.urlsafe_b64encode(
-        frontend_origin.encode("utf-8"),
-    ).decode("ascii").rstrip("=")
+    encoded_origin = (
+        base64.urlsafe_b64encode(
+            frontend_origin.encode("utf-8"),
+        )
+        .decode("ascii")
+        .rstrip("=")
+    )
     return f"v1.{encoded_origin}.{secrets.token_urlsafe(32)}"
 
 
@@ -208,7 +233,7 @@ def _decode_oauth_state_origin(state: str) -> str | None:
             altchars=b"-_",
             validate=True,
         ).decode("utf-8")
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         return None
     return origin
 
@@ -227,7 +252,11 @@ def _save_status(
     expires_in: int | None = None,
 ) -> None:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     existing = repository.get_connection_scoped(db, context)
     if (
@@ -261,7 +290,9 @@ def _save_status(
         return
     if existing is None:
         repository.add_connection_scoped(
-            db, context, InstagramConnection(business_id=business_id, **values),
+            db,
+            context,
+            InstagramConnection(business_id=business_id, **values),
         )
     else:
         repository.update_connection_scoped(db, context, values)
@@ -341,14 +372,20 @@ async def complete_authorization(
     if not required_page_permissions.issubset(permissions):
         logger.warning("Instagram permission lookup omitted required Page grants")
         _save_status(
-            db, authorization.business_id, principal, status="permission_error",
+            db,
+            authorization.business_id,
+            principal,
+            status="permission_error",
             permissions=permissions,
         )
         return "permission_error"
     if "instagram_basic" not in permissions:
         logger.warning("Instagram permission lookup omitted instagram_basic")
         _save_status(
-            db, authorization.business_id, principal, status="permission_error",
+            db,
+            authorization.business_id,
+            principal,
+            status="permission_error",
             permissions=permissions,
         )
         return "permission_error"
@@ -365,23 +402,28 @@ async def complete_authorization(
             else "discovery_error"
         )
         _save_status(
-            db, authorization.business_id, principal, status=status,
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status=status,
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return status
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
         _log_provider_failure("Page listing", exc)
         _save_status(
-            db, authorization.business_id, principal, status="discovery_error",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="discovery_error",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "discovery_error"
 
     page = next(
-        (
-            item for item in pages
-            if item.get("id") == authorization.facebook_page_id
-        ),
+        (item for item in pages if item.get("id") == authorization.facebook_page_id),
         None,
     )
     if page is None:
@@ -389,8 +431,12 @@ async def complete_authorization(
             "Instagram Page listing did not include the authorized business Page"
         )
         _save_status(
-            db, authorization.business_id, principal, status="discovery_error",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="discovery_error",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "discovery_error"
 
@@ -409,15 +455,23 @@ async def complete_authorization(
             else "discovery_error"
         )
         _save_status(
-            db, authorization.business_id, principal, status=status,
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status=status,
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return status
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
         _log_provider_failure("account lookup", exc)
         _save_status(
-            db, authorization.business_id, principal, status="discovery_error",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="discovery_error",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "discovery_error"
 
@@ -427,8 +481,12 @@ async def complete_authorization(
             "Instagram account lookup returned a different Page than authorized"
         )
         _save_status(
-            db, authorization.business_id, principal, status="discovery_error",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="discovery_error",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "discovery_error"
 
@@ -439,25 +497,35 @@ async def complete_authorization(
                 "Instagram account lookup returned an invalid account structure"
             )
             _save_status(
-                db, authorization.business_id, principal, status="discovery_error",
-                permissions=permissions, page_id=authorization.facebook_page_id,
+                db,
+                authorization.business_id,
+                principal,
+                status="discovery_error",
+                permissions=permissions,
+                page_id=authorization.facebook_page_id,
             )
             return "discovery_error"
         _save_status(
-            db, authorization.business_id, principal, status="not_connected",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="not_connected",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "not_connected"
 
     account_id = instagram.get("id")
     username = instagram.get("username")
     if not isinstance(account_id, str) or not account_id:
-        logger.warning(
-            "Instagram account lookup returned an invalid account ID"
-        )
+        logger.warning("Instagram account lookup returned an invalid account ID")
         _save_status(
-            db, authorization.business_id, principal, status="discovery_error",
-            permissions=permissions, page_id=authorization.facebook_page_id,
+            db,
+            authorization.business_id,
+            principal,
+            status="discovery_error",
+            permissions=permissions,
+            page_id=authorization.facebook_page_id,
         )
         return "discovery_error"
     if not isinstance(username, str) or not username:
@@ -489,7 +557,10 @@ def connection_response(
     principal: AuthenticatedPrincipal,
 ) -> dict:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     connection = repository.get_connection_scoped(db, context)
     if connection is None:
@@ -503,7 +574,6 @@ def connection_response(
             "message": None,
         }
 
-
     status = connection.status
     expires_at = connection.token_expires_at
     if expires_at is not None and expires_at.tzinfo is None:
@@ -516,12 +586,8 @@ def connection_response(
         status = "reauthorization_required"
 
     page = repository.get_facebook_page_scoped(db, context)
-    if (
-        connection.facebook_page_id is not None
-        and (
-            page is None
-            or page.platform_account_id != connection.facebook_page_id
-        )
+    if connection.facebook_page_id is not None and (
+        page is None or page.platform_account_id != connection.facebook_page_id
     ):
         status = "discovery_error"
     granted = connection.granted_permissions or []
@@ -532,7 +598,8 @@ def connection_response(
         "facebook_page_name": page.account_name if page else None,
         "granted_permissions": granted,
         "missing_permissions": [
-            permission for permission in provider.REQUIRED_PERMISSIONS
+            permission
+            for permission in provider.REQUIRED_PERMISSIONS
             if permission not in granted
         ],
         "message": (
@@ -549,20 +616,28 @@ def disconnect_connection(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     existing = repository.get_connection_scoped(db, context)
     if existing is None:
         return {"status": "not_connected"}
-    repository.update_connection_scoped(db, context, {
-        "instagram_account_id": None,
-        "username": None,
-        "facebook_page_id": None,
-        "encrypted_access_token": None,
-        "token_expires_at": None,
-        "granted_permissions": [],
-        "status": "not_connected",
-        "last_error": None,
-    })
+    repository.update_connection_scoped(
+        db,
+        context,
+        {
+            "instagram_account_id": None,
+            "username": None,
+            "facebook_page_id": None,
+            "encrypted_access_token": None,
+            "token_expires_at": None,
+            "granted_permissions": [],
+            "status": "not_connected",
+            "last_error": None,
+        },
+    )
     Transactions(db).commit()
     return {"status": "not_connected"}

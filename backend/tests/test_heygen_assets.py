@@ -2,7 +2,9 @@ import httpx
 from sqlalchemy.orm import Session
 
 
-def register_asset(engine, asset_type, provider_asset_id, access_scope, business_id=None):
+def register_asset(
+    engine, asset_type, provider_asset_id, access_scope, business_id=None
+):
     from app.models import Business, HeyGenAssetAccess
 
     with Session(engine) as db:
@@ -14,13 +16,15 @@ def register_asset(engine, asset_type, provider_asset_id, access_scope, business
                 db.add(Business(id=business_id, name="Test business"))
                 db.flush()
             assigned_by_user_id = grant_test_owner(db, [business_id]).user_id
-        db.add(HeyGenAssetAccess(
-            asset_type=asset_type,
-            provider_asset_id=provider_asset_id,
-            access_scope=access_scope,
-            business_id=business_id,
-            assigned_by_user_id=assigned_by_user_id,
-        ))
+        db.add(
+            HeyGenAssetAccess(
+                asset_type=asset_type,
+                provider_asset_id=provider_asset_id,
+                access_scope=access_scope,
+                business_id=business_id,
+                assigned_by_user_id=assigned_by_user_id,
+            )
+        )
         db.commit()
 
 
@@ -39,26 +43,29 @@ def test_asset_endpoints_require_existing_authentication(isolated_client):
 
 
 def test_paginated_avatar_looks_include_filters_and_metadata(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import service
 
     client, engine = isolated_client
     register_asset(engine, "avatar", "look-1", "business_private", "business-1")
     expected = {
-        "data": [{
-            "id": "look-1",
-            "name": "Avatar de prueba",
-            "avatar_type": "photo_avatar",
-            "default_voice_id": "voice-1",
-            "supported_api_engines": ["avatar_iv", "avatar_v"],
-            "preview_image_url": "https://assets.test/avatar.jpg",
-            "preview_video_url": None,
-            "group_id": None,
-            "gender": None,
-            "tags": [],
-            "status": None,
-        }],
+        "data": [
+            {
+                "id": "look-1",
+                "name": "Avatar de prueba",
+                "avatar_type": "photo_avatar",
+                "default_voice_id": "voice-1",
+                "supported_api_engines": ["avatar_iv", "avatar_v"],
+                "preview_image_url": "https://assets.test/avatar.jpg",
+                "preview_video_url": None,
+                "group_id": None,
+                "gender": None,
+                "tags": [],
+                "status": None,
+            }
+        ],
         "has_more": True,
         "next_token": "next-avatar-page",
     }
@@ -82,30 +89,35 @@ def test_paginated_avatar_looks_include_filters_and_metadata(
 
     assert response.status_code == 200
     assert response.json() == expected
-    assert calls == [{
-        "avatar_type": "photo_avatar",
-        "ownership": "private",
-        "limit": 1,
-        "token": "prior-page",
-    }]
+    assert calls == [
+        {
+            "avatar_type": "photo_avatar",
+            "ownership": "private",
+            "limit": 1,
+            "token": "prior-page",
+        }
+    ]
 
 
 def test_paginated_voice_listing_preserves_metadata_and_cursor(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import service
 
     client, engine = isolated_client
     register_asset(engine, "voice", "voice-1", "platform_stock")
     expected = {
-        "data": [{
-            "voice_id": "voice-1",
-            "name": "Voz de prueba",
-            "language": "es",
-            "status": "ACTIVE",
-            "mode": "instant",
-            "preview_audio_url": "https://assets.test/voice.wav",
-        }],
+        "data": [
+            {
+                "voice_id": "voice-1",
+                "name": "Voz de prueba",
+                "language": "es",
+                "status": "ACTIVE",
+                "mode": "instant",
+                "preview_audio_url": "https://assets.test/voice.wav",
+            }
+        ],
         "has_more": True,
         "next_token": "next-voice-page",
     }
@@ -123,11 +135,13 @@ def test_paginated_voice_listing_preserves_metadata_and_cursor(
 
     assert response.status_code == 200
     assert response.json() == expected
-    assert calls == [{
-        "voice_type": "public",
-        "limit": 1,
-        "token": "prior-page",
-    }]
+    assert calls == [
+        {
+            "voice_type": "public",
+            "limit": 1,
+            "token": "prior-page",
+        }
+    ]
 
 
 def test_asset_filters_and_page_limits_are_validated(isolated_client, monkeypatch):
@@ -154,7 +168,8 @@ def test_asset_filters_and_page_limits_are_validated(isolated_client, monkeypatc
 
 
 def test_legacy_avatar_and_voice_routes_keep_list_responses(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.media import service
 
@@ -164,12 +179,14 @@ def test_legacy_avatar_and_voice_routes_keep_list_responses(
     monkeypatch.setattr(
         service,
         "legacy_avatar_looks",
-        lambda: [{
-            "id": "look-1",
-            "name": "Avatar",
-            "avatar_type": "digital_twin",
-            "extra_provider_field": "preserved",
-        }],
+        lambda: [
+            {
+                "id": "look-1",
+                "name": "Avatar",
+                "avatar_type": "digital_twin",
+                "extra_provider_field": "preserved",
+            }
+        ],
     )
     monkeypatch.setattr(
         service,
@@ -226,9 +243,7 @@ def test_provider_voice_client_uses_v3_and_query_pagination(monkeypatch):
     )
 
     assert result == expected
-    assert captured["url"] == (
-        "https://api.heygen.com/v3/models/audio/voices"
-    )
+    assert captured["url"] == ("https://api.heygen.com/v3/models/audio/voices")
     assert captured["headers"]["X-Api-Key"] == "test-only-heygen-key"
     assert captured["params"] == {
         "type": "public",
@@ -287,7 +302,9 @@ def test_provider_errors_return_gateway_response(isolated_client, monkeypatch):
         service,
         "avatar_looks",
         lambda **_kwargs: (_ for _ in ()).throw(
-            httpx.HTTPStatusError("provider unavailable", request=request, response=response)
+            httpx.HTTPStatusError(
+                "provider unavailable", request=request, response=response
+            )
         ),
     )
     monkeypatch.setattr(

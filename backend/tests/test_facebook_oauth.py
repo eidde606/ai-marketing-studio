@@ -94,7 +94,9 @@ def test_facebook_oauth_start_creates_hashed_expiring_state(
         assert saved.user_id == "test-authorized-user"
         assert saved.encrypted_pages is None
         assert saved.selection_token_hash is None
-        assert saved.expires_at.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
+        assert saved.expires_at.replace(tzinfo=timezone.utc) > datetime.now(
+            timezone.utc
+        )
 
 
 def test_facebook_oauth_start_preserves_auth_and_missing_business_response(
@@ -231,13 +233,15 @@ def test_facebook_callback_consumes_state_before_provider_and_hands_off_pages(
     state = create_oauth_state(engine, business_id)
     exchange = AsyncMock(return_value="short-user-token")
     long_lived = AsyncMock(return_value="long-user-token")
-    pages = AsyncMock(return_value=[
-        {
-            "id": "page-id",
-            "name": "Hola Compra Vibes",
-            "access_token": "page-access-token",
-        },
-    ])
+    pages = AsyncMock(
+        return_value=[
+            {
+                "id": "page-id",
+                "name": "Hola Compra Vibes",
+                "access_token": "page-access-token",
+            },
+        ]
+    )
     monkeypatch.setattr(
         "app.features.facebook.provider.exchange_code_for_token",
         exchange,
@@ -272,10 +276,13 @@ def test_facebook_callback_consumes_state_before_provider_and_hands_off_pages(
     long_lived.assert_awaited_once_with("short-user-token")
     pages.assert_awaited_once_with("long-user-token")
     with Session(engine) as db:
-        assert db.get(
-            FacebookOAuthState,
-            hashlib.sha256(state.encode()).hexdigest(),
-        ) is None
+        assert (
+            db.get(
+                FacebookOAuthState,
+                hashlib.sha256(state.encode()).hexdigest(),
+            )
+            is None
+        )
         pending = db.scalar(
             select(FacebookOAuthState).where(
                 FacebookOAuthState.selection_token_hash
@@ -359,10 +366,13 @@ def test_facebook_callback_maps_provider_failure_and_consumes_state(
     )
     exchange.assert_awaited_once_with("authorization-code")
     with Session(engine) as db:
-        assert db.get(
-            FacebookOAuthState,
-            hashlib.sha256(state.encode()).hexdigest(),
-        ) is None
+        assert (
+            db.get(
+                FacebookOAuthState,
+                hashlib.sha256(state.encode()).hexdigest(),
+            )
+            is None
+        )
 
 
 def test_facebook_callback_rejects_empty_page_list(
@@ -406,17 +416,23 @@ def test_facebook_member_cannot_list_or_connect_pages(isolated_client, monkeypat
         lambda state: "https://facebook.test/authorize",
     )
     with Session(engine) as db:
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=business_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=business_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
 
     listing = client.get(
-        "/auth/facebook/accounts", params={"business_id": business_id},
+        "/auth/facebook/accounts",
+        params={"business_id": business_id},
     )
     start = client.get(
-        "/auth/facebook/start", params={"business_id": business_id},
+        "/auth/facebook/start",
+        params={"business_id": business_id},
     )
     handoff_response = client.post(
         "/auth/facebook/handoff",
@@ -424,18 +440,26 @@ def test_facebook_member_cannot_list_or_connect_pages(isolated_client, monkeypat
     )
 
     assert [listing.status_code, start.status_code, handoff_response.status_code] == [
-        403, 403, 403,
+        403,
+        403,
+        403,
     ]
-    assert all(response.json() == {"detail": "Operation not permitted"} for response in (
-        listing, start, handoff_response,
-    ))
+    assert all(
+        response.json() == {"detail": "Operation not permitted"}
+        for response in (
+            listing,
+            start,
+            handoff_response,
+        )
+    )
     assert login_url is None
     with Session(engine) as db:
         assert db.query(FacebookOAuthState).count() == 1
 
 
 def test_facebook_callback_rechecks_membership_after_provider_exchange(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.errors import ApplicationError, ErrorKind
     from app.features.facebook import service
@@ -446,11 +470,21 @@ def test_facebook_callback_rechecks_membership_after_provider_exchange(
     monkeypatch.setenv("FRONTEND_BASE_URL", "https://studio.test.invalid")
     exchange = AsyncMock(return_value="short-token")
     long_lived = AsyncMock(return_value="long-token")
-    pages = AsyncMock(return_value=[{
-        "id": "page-id", "name": "Page", "access_token": "page-token",
-    }])
-    monkeypatch.setattr("app.features.facebook.provider.exchange_code_for_token", exchange)
-    monkeypatch.setattr("app.features.facebook.provider.get_long_lived_user_token", long_lived)
+    pages = AsyncMock(
+        return_value=[
+            {
+                "id": "page-id",
+                "name": "Page",
+                "access_token": "page-token",
+            }
+        ]
+    )
+    monkeypatch.setattr(
+        "app.features.facebook.provider.exchange_code_for_token", exchange
+    )
+    monkeypatch.setattr(
+        "app.features.facebook.provider.get_long_lived_user_token", long_lived
+    )
     monkeypatch.setattr("app.features.facebook.provider.get_managed_pages", pages)
     monkeypatch.setattr(
         "app.features.facebook.service.encrypt_token",
@@ -482,78 +516,87 @@ def test_facebook_callback_rechecks_membership_after_provider_exchange(
     long_lived.assert_awaited_once()
     pages.assert_awaited_once()
     with Session(engine) as db:
-        assert db.get(FacebookOAuthState, hashlib.sha256(state.encode()).hexdigest()) is None
+        assert (
+            db.get(FacebookOAuthState, hashlib.sha256(state.encode()).hexdigest())
+            is None
+        )
         assert db.query(FacebookOAuthState).count() == 0
         assert db.query(SocialAccount).count() == 0
 
 
 def test_facebook_callback_returns_to_oauth_initiating_local_origin(
-        isolated_client,
-        monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
-        client, engine = isolated_client
-        business_id = create_business(client)
-        monkeypatch.setenv("FRONTEND_BASE_URL", "http://127.0.0.1:5173")
-        monkeypatch.setattr(
-            "app.features.facebook.provider.get_facebook_login_url",
-            lambda state: f"https://facebook.test/authorize?state={state}",
-        )
-        start = client.get(
-            "/auth/facebook/start",
-            params={"business_id": business_id},
-            headers={"Origin": "http://localhost:5173"},
-        )
-        state = parse_qs(urlsplit(start.json()["authorization_url"]).query)["state"][0]
-        monkeypatch.setattr(
-            "app.features.facebook.provider.exchange_code_for_token",
-            AsyncMock(return_value="short-token"),
-        )
-        monkeypatch.setattr(
-            "app.features.facebook.provider.get_long_lived_user_token",
-            AsyncMock(return_value="long-token"),
-        )
-        monkeypatch.setattr(
-            "app.features.facebook.provider.get_managed_pages",
-            AsyncMock(return_value=[{
-                "id": "page-id", "name": "Page", "access_token": "page-token",
-            }]),
-        )
-        monkeypatch.setattr(
-            "app.features.facebook.service.encrypt_token",
-            lambda value: f"encrypted:{value}",
-        )
+    client, engine = isolated_client
+    business_id = create_business(client)
+    monkeypatch.setenv("FRONTEND_BASE_URL", "http://127.0.0.1:5173")
+    monkeypatch.setattr(
+        "app.features.facebook.provider.get_facebook_login_url",
+        lambda state: f"https://facebook.test/authorize?state={state}",
+    )
+    start = client.get(
+        "/auth/facebook/start",
+        params={"business_id": business_id},
+        headers={"Origin": "http://localhost:5173"},
+    )
+    state = parse_qs(urlsplit(start.json()["authorization_url"]).query)["state"][0]
+    monkeypatch.setattr(
+        "app.features.facebook.provider.exchange_code_for_token",
+        AsyncMock(return_value="short-token"),
+    )
+    monkeypatch.setattr(
+        "app.features.facebook.provider.get_long_lived_user_token",
+        AsyncMock(return_value="long-token"),
+    )
+    monkeypatch.setattr(
+        "app.features.facebook.provider.get_managed_pages",
+        AsyncMock(
+            return_value=[
+                {
+                    "id": "page-id",
+                    "name": "Page",
+                    "access_token": "page-token",
+                }
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        "app.features.facebook.service.encrypt_token",
+        lambda value: f"encrypted:{value}",
+    )
 
-        callback = client.get(
-            "/auth/facebook/callback",
-            params={"state": state, "code": "authorization-code"},
-            follow_redirects=False,
-        )
+    callback = client.get(
+        "/auth/facebook/callback",
+        params={"state": state, "code": "authorization-code"},
+        follow_redirects=False,
+    )
 
-        assert callback.status_code == 303
-        assert callback.headers["location"].startswith(
-            "http://localhost:5173/#facebook_handoff=",
-        )
+    assert callback.status_code == 303
+    assert callback.headers["location"].startswith(
+        "http://localhost:5173/#facebook_handoff=",
+    )
 
 
 def test_facebook_start_rejects_untrusted_frontend_origin(
-        isolated_client,
-        monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
-        client, _ = isolated_client
-        business_id = create_business(client)
-        monkeypatch.setattr(
-            "app.features.facebook.provider.get_facebook_login_url",
-            lambda state: f"https://facebook.test/authorize?state={state}",
-        )
+    client, _ = isolated_client
+    business_id = create_business(client)
+    monkeypatch.setattr(
+        "app.features.facebook.provider.get_facebook_login_url",
+        lambda state: f"https://facebook.test/authorize?state={state}",
+    )
 
-        response = client.get(
-            "/auth/facebook/start",
-            params={"business_id": business_id},
-            headers={"Origin": "https://attacker.test"},
-        )
+    response = client.get(
+        "/auth/facebook/start",
+        params={"business_id": business_id},
+        headers={"Origin": "https://attacker.test"},
+    )
 
-        assert response.status_code == 400
-        assert response.json() == {"detail": "Facebook connection origin is not allowed"}
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Facebook connection origin is not allowed"}
 
 
 def test_facebook_handoff_is_user_scoped_and_hides_page_tokens(
@@ -628,12 +671,15 @@ def test_facebook_handoff_and_selection_reject_wrong_business(
     assert "secret" not in handoff.text + selection.text
     with Session(engine) as db:
         assert db.query(SocialAccount).count() == 0
-        assert db.scalar(
-            select(FacebookOAuthState).where(
-                FacebookOAuthState.selection_token_hash
-                == hashlib.sha256(token.encode()).hexdigest()
+        assert (
+            db.scalar(
+                select(FacebookOAuthState).where(
+                    FacebookOAuthState.selection_token_hash
+                    == hashlib.sha256(token.encode()).hexdigest()
+                )
             )
-        ) is not None
+            is not None
+        )
 
 
 def test_facebook_page_selection_connects_reconnects_and_consumes_token(
@@ -700,12 +746,15 @@ def test_facebook_page_selection_connects_reconnects_and_consumes_token(
         assert account.account_name == "Hola Compra Vibes"
         assert account.encrypted_access_token == "encrypted:new-page-token"
         assert account.connection_status == "connected"
-        assert db.scalar(
-            select(FacebookOAuthState).where(
-                FacebookOAuthState.selection_token_hash
-                == hashlib.sha256(token.encode()).hexdigest()
+        assert (
+            db.scalar(
+                select(FacebookOAuthState).where(
+                    FacebookOAuthState.selection_token_hash
+                    == hashlib.sha256(token.encode()).hexdigest()
+                )
             )
-        ) is None
+            is None
+        )
 
 
 @pytest.mark.parametrize(

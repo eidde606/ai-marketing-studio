@@ -1,4 +1,5 @@
 """TikTok OAuth and connected-account workflows."""
+
 import hashlib
 import logging
 import secrets
@@ -26,7 +27,11 @@ def start_connection(
     db: Session,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
 
     state = secrets.token_urlsafe(32)
@@ -70,10 +75,17 @@ async def complete_authorization(
     business_id, initiator_id = identity
     principal = access.resolve_oauth_initiator(db, initiator_id)
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     consumed = repository.consume_oauth_state_scoped(
-        db, context, state_hash, initiator_id, now,
+        db,
+        context,
+        state_hash,
+        initiator_id,
+        now,
     )
     Transactions(db).commit()
 
@@ -96,7 +108,7 @@ async def complete_authorization(
         display_name = profile.get("display_name") or "TikTok account"
         refresh_token = tokens["refresh_token"]
         expires_in = int(tokens["expires_in"])
-    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+    except httpx.HTTPError, KeyError, ValueError, TypeError:
         logger.warning("TikTok account authorization failed")
         raise ApplicationError(
             ErrorKind.UPSTREAM_FAILURE,
@@ -104,7 +116,11 @@ async def complete_authorization(
         ) from None
 
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     account = repository.get_platform_account_scoped(db, context, open_id)
     values = {
@@ -115,12 +131,16 @@ async def complete_authorization(
         "connection_status": "connected",
     }
     if account is None:
-        repository.add_account_scoped(db, context, SocialAccount(
-            business_id=business_id,
-            platform="tiktok",
-            platform_account_id=open_id,
-            **values,
-        ))
+        repository.add_account_scoped(
+            db,
+            context,
+            SocialAccount(
+                business_id=business_id,
+                platform="tiktok",
+                platform_account_id=open_id,
+                **values,
+            ),
+        )
     else:
         repository.update_account_scoped(db, context, account.id, values)
     Transactions(db).commit()
@@ -133,12 +153,18 @@ def list_accounts(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, list[dict[str, str]]]:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     accounts = []
     while True:
         page = repository.list_accounts_scoped(
-            db, context, limit=100, offset=len(accounts),
+            db,
+            context,
+            limit=100,
+            offset=len(accounts),
         )
         accounts.extend(page)
         if len(page) < 100:
@@ -164,17 +190,26 @@ def disconnect_account(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     account = repository.get_account_scoped(db, context, account_id)
     if account is None:
         raise ApplicationError(ErrorKind.NOT_FOUND, "TikTok account not found")
-    if not repository.update_account_scoped(db, context, account_id, {
-        "encrypted_access_token": encrypt_token(""),
-        "encrypted_refresh_token": None,
-        "token_expires_at": None,
-        "connection_status": "disconnected",
-    }):
+    if not repository.update_account_scoped(
+        db,
+        context,
+        account_id,
+        {
+            "encrypted_access_token": encrypt_token(""),
+            "encrypted_refresh_token": None,
+            "token_expires_at": None,
+            "connection_status": "disconnected",
+        },
+    ):
         raise ApplicationError(ErrorKind.NOT_FOUND, "TikTok account not found")
     Transactions(db).commit()
     return {"status": "disconnected"}
@@ -186,10 +221,7 @@ def _account_status(account: SocialAccount, now: datetime) -> str:
         return account.connection_status
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if (
-        expires_at <= now
-        and account.connection_status == "connected"
-    ):
+    if expires_at <= now and account.connection_status == "connected":
         return "reauthorization_required"
     return account.connection_status
 
@@ -202,7 +234,10 @@ async def get_valid_access_token(
     db: Session,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.PUBLISH,
+        db,
+        principal,
+        business_id,
+        Permission.PUBLISH,
     )
     account = repository.get_account_scoped(db, context, account_id)
     if account is None or account.connection_status != "connected":
@@ -227,7 +262,7 @@ async def get_valid_access_token(
         tokens = await provider.refresh_tiktok_token(
             decrypt_token(refresh_credential),
         )
-    except (httpx.HTTPError, ValueError, KeyError):
+    except httpx.HTTPError, ValueError, KeyError:
         raise ApplicationError(
             ErrorKind.CONFLICT,
             "TikTok authorization expired. Reconnect TikTok.",
@@ -238,12 +273,18 @@ async def get_valid_access_token(
     expires_at = now + timedelta(seconds=int(tokens["expires_in"]))
     try:
         context = access.require_permission(
-            db, principal, business_id, Permission.PUBLISH, lock=True,
+            db,
+            principal,
+            business_id,
+            Permission.PUBLISH,
+            lock=True,
         )
     except ApplicationError:
         Transactions(db).rollback()
         repository.save_refreshed_credentials_after_exchange_scoped(
-            db, context, account_id,
+            db,
+            context,
+            account_id,
             encrypted_access_token=new_access_token,
             encrypted_refresh_token=new_refresh_token,
             token_expires_at=expires_at,
@@ -253,7 +294,9 @@ async def get_valid_access_token(
         raise
 
     saved = repository.save_refreshed_credentials_scoped(
-        db, context, account_id,
+        db,
+        context,
+        account_id,
         encrypted_access_token=new_access_token,
         encrypted_refresh_token=new_refresh_token,
         token_expires_at=expires_at,
@@ -262,7 +305,10 @@ async def get_valid_access_token(
     if not saved:
         Transactions(db).rollback()
         context = access.require_permission(
-            db, principal, business_id, Permission.PUBLISH,
+            db,
+            principal,
+            business_id,
+            Permission.PUBLISH,
         )
         account = repository.get_account_scoped(db, context, account_id)
         if account is None or account.connection_status != "connected":
@@ -272,6 +318,8 @@ async def get_valid_access_token(
             current_expiry = current_expiry.replace(tzinfo=timezone.utc)
         if current_expiry is not None and current_expiry > datetime.now(timezone.utc):
             return decrypt_token(account.encrypted_access_token)
-        raise ApplicationError(ErrorKind.CONFLICT, "TikTok authorization expired. Reconnect TikTok.")
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "TikTok authorization expired. Reconnect TikTok."
+        )
     Transactions(db).commit()
     return tokens["access_token"]

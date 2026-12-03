@@ -46,7 +46,10 @@ def test_facebook_page_requires_provider_configuration(
     client, _ = isolated_client
     monkeypatch.delenv("FACEBOOK_PAGE_ID", raising=False)
     monkeypatch.delenv("FACEBOOK_PAGE_ACCESS_TOKEN", raising=False)
-    provider = lambda *_args: pytest.fail("Provider should not be called")
+
+    def provider(*_args):
+        pytest.fail("Provider should not be called")
+
     monkeypatch.setattr(facebook_provider, "get_page_info", provider)
 
     response = client.get("/facebook/page")

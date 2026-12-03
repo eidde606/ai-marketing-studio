@@ -99,8 +99,13 @@ def get_registration_identity(
     """Provision a verified operator or gated, email-verified customer identity."""
     if payload.get("is_anonymous", False):
         raise HTTPException(status_code=403, detail="Application access denied")
-    if payload.get("sub") != ALLOWED_USER_ID and not entitlement_service.public_registration_enabled():
-        raise HTTPException(status_code=403, detail="Customer registration is not enabled")
+    if (
+        payload.get("sub") != ALLOWED_USER_ID
+        and not entitlement_service.public_registration_enabled()
+    ):
+        raise HTTPException(
+            status_code=403, detail="Customer registration is not enabled"
+        )
     if payload.get("sub") != ALLOWED_USER_ID and not _has_verified_email(
         payload,
         credentials.credentials if credentials else "",
@@ -179,7 +184,8 @@ def get_authenticated_principal(
     """
     try:
         return access_service.resolve_principal(
-            db, Principal(issuer=payload["iss"], subject=payload["sub"]),
+            db,
+            Principal(issuer=payload["iss"], subject=payload["sub"]),
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

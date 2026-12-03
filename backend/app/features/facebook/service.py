@@ -1,4 +1,5 @@
 """Facebook OAuth and connected-Page application workflows."""
+
 import hashlib
 import json
 import os
@@ -51,7 +52,11 @@ def start_connection(
     frontend_origin: str | None = None,
 ) -> str:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
 
     state = _encode_oauth_state(frontend_origin or _configured_frontend_origin())
@@ -95,10 +100,17 @@ async def complete_callback(
     business_id, initiator_id = identity
     principal = access.resolve_oauth_initiator(db, initiator_id)
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     authorization = repository.consume_oauth_state_scoped(
-        db, context, state_hash, initiator_id, now,
+        db,
+        context,
+        state_hash,
+        initiator_id,
+        now,
     )
     Transactions(db).commit()
 
@@ -123,7 +135,7 @@ async def complete_callback(
         short_token = await provider.exchange_code_for_token(code)
         long_token = await provider.get_long_lived_user_token(short_token)
         pages = await provider.get_managed_pages(long_token)
-    except (httpx.HTTPError, KeyError, ValueError):
+    except httpx.HTTPError, KeyError, ValueError:
         raise ApplicationError(
             ErrorKind.UPSTREAM_FAILURE,
             "Unable to retrieve Facebook Pages",
@@ -141,7 +153,11 @@ async def complete_callback(
         selection_token.encode("utf-8"),
     ).hexdigest()
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     repository.add_oauth_state_scoped(
         db,
@@ -169,7 +185,9 @@ def callback_frontend_origin(state: str, *, db: Session) -> tuple[str, str] | No
     if identity is None:
         return None
     business_id, _ = identity
-    return business_id, _decode_oauth_state_origin(state) or _configured_frontend_origin()
+    return business_id, _decode_oauth_state_origin(
+        state
+    ) or _configured_frontend_origin()
 
 
 def handoff_pages(
@@ -194,10 +212,17 @@ def handoff_pages(
             "Facebook handoff is not available for this account or business",
         )
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     pending = repository.get_pending_selection_scoped(
-        db, context, token_hash, principal.subject, now,
+        db,
+        context,
+        token_hash,
+        principal.subject,
+        now,
     )
     if pending is None or not pending.encrypted_pages:
         raise ApplicationError(
@@ -208,10 +233,7 @@ def handoff_pages(
     pages = json.loads(decrypt_token(pending.encrypted_pages))
     return {
         "business_id": pending.business_id,
-        "pages": [
-            {"id": page["id"], "name": page["name"]}
-            for page in pages
-        ],
+        "pages": [{"id": page["id"], "name": page["name"]} for page in pages],
     }
 
 
@@ -240,10 +262,19 @@ def select_page(
             "Facebook Page selection is not available for this account or business",
         )
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS, lock=True,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
+        lock=True,
     )
     pending = repository.get_pending_selection_scoped(
-        db, context, selection_hash, principal.subject, now, lock=True,
+        db,
+        context,
+        selection_hash,
+        principal.subject,
+        now,
+        lock=True,
     )
     if pending is None or not pending.encrypted_pages:
         raise ApplicationError(
@@ -271,20 +302,29 @@ def select_page(
 
     account = repository.get_page_account_scoped(db, context, selected_page["id"])
     if account is None:
-        repository.add_account_scoped(db, context, SocialAccount(
-            business_id=business_id,
-            platform="facebook",
-            platform_account_id=selected_page["id"],
-            account_name=selected_page["name"],
-            encrypted_access_token=encrypt_token(page_token),
-            connection_status="connected",
-        ))
+        repository.add_account_scoped(
+            db,
+            context,
+            SocialAccount(
+                business_id=business_id,
+                platform="facebook",
+                platform_account_id=selected_page["id"],
+                account_name=selected_page["name"],
+                encrypted_access_token=encrypt_token(page_token),
+                connection_status="connected",
+            ),
+        )
     else:
-        repository.update_account_scoped(db, context, account.id, {
-            "account_name": selected_page["name"],
-            "encrypted_access_token": encrypt_token(page_token),
-            "connection_status": "connected",
-        })
+        repository.update_account_scoped(
+            db,
+            context,
+            account.id,
+            {
+                "account_name": selected_page["name"],
+                "encrypted_access_token": encrypt_token(page_token),
+                "connection_status": "connected",
+            },
+        )
 
     result = {
         "status": "connected",
@@ -293,7 +333,10 @@ def select_page(
         "page_name": selected_page["name"],
     }
     repository.delete_pending_selection_scoped(
-        db, context, selection_hash, principal.subject,
+        db,
+        context,
+        selection_hash,
+        principal.subject,
     )
     Transactions(db).commit()
     return result
@@ -317,9 +360,13 @@ def _configured_frontend_origin() -> str:
 
 
 def _encode_oauth_state(frontend_origin: str) -> str:
-    encoded_origin = base64.urlsafe_b64encode(
-        frontend_origin.encode("utf-8"),
-    ).decode("ascii").rstrip("=")
+    encoded_origin = (
+        base64.urlsafe_b64encode(
+            frontend_origin.encode("utf-8"),
+        )
+        .decode("ascii")
+        .rstrip("=")
+    )
     return f"v1.{encoded_origin}.{secrets.token_urlsafe(32)}"
 
 
@@ -330,7 +377,7 @@ def _decode_oauth_state_origin(state: str) -> str | None:
     try:
         encoded_origin = parts[1] + "=" * (-len(parts[1]) % 4)
         origin = base64.urlsafe_b64decode(encoded_origin).decode("utf-8")
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         return None
     parsed = urlsplit(origin)
     if (
@@ -353,12 +400,18 @@ def list_accounts(
     principal: AuthenticatedPrincipal,
 ) -> dict:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
     )
     accounts = []
     while True:
         page = repository.list_accounts_scoped(
-            db, context, limit=100, offset=len(accounts),
+            db,
+            context,
+            limit=100,
+            offset=len(accounts),
         )
         accounts.extend(page)
         if len(page) < 100:
@@ -385,18 +438,26 @@ def disconnect_account(
     principal: AuthenticatedPrincipal,
 ) -> dict[str, str]:
     context = access.require_permission(
-        db, principal, business_id, Permission.MANAGE_CONNECTIONS,
+        db,
+        principal,
+        business_id,
+        Permission.MANAGE_CONNECTIONS,
         lock=True,
     )
     account = repository.get_account_scoped(db, context, account_id)
     if account is None:
         raise ApplicationError(ErrorKind.NOT_FOUND, "Facebook Page not found")
-    if not repository.update_account_scoped(db, context, account_id, {
-        "encrypted_access_token": encrypt_token(""),
-        "encrypted_refresh_token": None,
-        "token_expires_at": None,
-        "connection_status": "disconnected",
-    }):
+    if not repository.update_account_scoped(
+        db,
+        context,
+        account_id,
+        {
+            "encrypted_access_token": encrypt_token(""),
+            "encrypted_refresh_token": None,
+            "token_expires_at": None,
+            "connection_status": "disconnected",
+        },
+    ):
         raise ApplicationError(ErrorKind.NOT_FOUND, "Facebook Page not found")
     Transactions(db).commit()
     return {"status": "disconnected"}

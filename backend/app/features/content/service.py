@@ -1,4 +1,5 @@
 """Authorized AI workflows with request-local provider inputs."""
+
 import logging
 from dataclasses import fields
 from uuid import uuid4
@@ -27,14 +28,22 @@ class _ProviderAuthenticationFailure(ApplicationError):
     """Provider rejected authentication before billable generation could begin."""
 
 
-def _authorize(db, principal, business_id, *, generation=False, write=False, lock=False):
+def _authorize(
+    db, principal, business_id, *, generation=False, write=False, lock=False
+):
     permission = (
         Permission.USE_LEO
         if generation
-        else Permission.USE_SOFIA if write else Permission.READ
+        else Permission.USE_SOFIA
+        if write
+        else Permission.READ
     )
     context = access.require_permission(
-        db, principal, business_id, permission, lock=lock,
+        db,
+        principal,
+        business_id,
+        permission,
+        lock=lock,
     )
     if write or generation:
         access.require_permission(db, principal, business_id, Permission.EDIT_CONTENT)
@@ -45,21 +54,34 @@ def _profile(db, context):
     business = repository.get_business_scoped(db, context)
     if business is None:
         raise ApplicationError(ErrorKind.NOT_FOUND, "Business not found")
-    return BusinessProfile(**{field.name: getattr(business, field.name) for field in fields(BusinessProfile)})
+    return BusinessProfile(
+        **{
+            field.name: getattr(business, field.name)
+            for field in fields(BusinessProfile)
+        }
+    )
 
 
 def _conversation(db, context, conversation_id, *, lock=False):
-    getter = repository.lock_conversation_scoped if lock else repository.get_conversation_scoped
+    getter = (
+        repository.lock_conversation_scoped
+        if lock
+        else repository.get_conversation_scoped
+    )
     conversation = getter(db, context, conversation_id)
     if conversation is None:
-        raise ApplicationError(ErrorKind.NOT_FOUND, "Conversation not found for this business")
+        raise ApplicationError(
+            ErrorKind.NOT_FOUND, "Conversation not found for this business"
+        )
     return conversation
 
 
 def _messages(db, context, conversation_id):
     result = []
     while True:
-        batch = repository.list_messages_scoped(db, context, conversation_id, offset=len(result))
+        batch = repository.list_messages_scoped(
+            db, context, conversation_id, offset=len(result)
+        )
         result.extend(Message(message.role, message.content) for message in batch)
         if len(batch) < 100:
             return result
@@ -69,7 +91,10 @@ def _recent_messages(db, context, conversation_id, *, limit=MAX_HISTORY_MESSAGES
     return [
         Message(message.role, message.content)
         for message in repository.list_recent_messages_scoped(
-            db, context, conversation_id, limit=limit,
+            db,
+            context,
+            conversation_id,
+            limit=limit,
         )
     ]
 
@@ -84,7 +109,10 @@ def _replay_sofia_usage(db, context, reservation):
                 "reply": message.content,
                 "language": conversation.language,
             }
-    raise ApplicationError(ErrorKind.CONFLICT, "This request was already processed; use a new idempotency key")
+    raise ApplicationError(
+        ErrorKind.CONFLICT,
+        "This request was already processed; use a new idempotency key",
+    )
 
 
 def _replay_generation(db, context, reservation):
@@ -92,11 +120,18 @@ def _replay_generation(db, context, reservation):
         draft = repository.get_draft_scoped(db, context, reservation.result_id)
         if draft is not None:
             return draft
-    raise ApplicationError(ErrorKind.CONFLICT, "This request was already processed; use a new idempotency key")
+    raise ApplicationError(
+        ErrorKind.CONFLICT,
+        "This request was already processed; use a new idempotency key",
+    )
 
 
-def _run_provider(context, operation, callback, error_message, languages=LanguagePreferences()):
-    attribution = OperationContext(str(uuid4()), context.business_id, context.user_id, operation, languages)
+def _run_provider(
+    context, operation, callback, error_message, languages=LanguagePreferences()
+):
+    attribution = OperationContext(
+        str(uuid4()), context.business_id, context.user_id, operation, languages
+    )
     execution.before_generation(attribution)
     try:
         result = callback()
@@ -107,7 +142,8 @@ def _run_provider(context, operation, callback, error_message, languages=Languag
         execution.after_generation(attribution, succeeded=False)
         logger.warning("AI generation failed (AuthenticationError)")
         raise _ProviderAuthenticationFailure(
-            ErrorKind.UPSTREAM_FAILURE, error_message,
+            ErrorKind.UPSTREAM_FAILURE,
+            error_message,
         ) from None
     except RateLimitError:
         execution.after_generation(attribution, succeeded=False)
@@ -127,61 +163,109 @@ def _run_provider(context, operation, callback, error_message, languages=Languag
 
 
 @rollback_on_failure
-def generate_content(business_id: str, *, db: Session, principal: AuthenticatedPrincipal, request: AIGenerationRequest | None = None) -> Draft:
+def generate_content(
+    business_id: str,
+    *,
+    db: Session,
+    principal: AuthenticatedPrincipal,
+    request: AIGenerationRequest | None = None,
+) -> Draft:
     return _generate(business_id, db=db, principal=principal, request=request)
 
 
-def list_sofia_conversations(business_id: str, *, db: Session, principal: AuthenticatedPrincipal):
+def list_sofia_conversations(
+    business_id: str, *, db: Session, principal: AuthenticatedPrincipal
+):
     context = _authorize(db, principal, business_id)
     results = []
     while True:
         batch = repository.list_conversations_scoped(db, context, offset=len(results))
         for conversation in batch:
             first = repository.first_user_message_scoped(db, context, conversation.id)
-            results.append({"id": conversation.id, "created_at": conversation.created_at,
-                "title": first.content.strip()[:60] if first else "Planning chat", "language": conversation.language})
+            results.append(
+                {
+                    "id": conversation.id,
+                    "created_at": conversation.created_at,
+                    "title": first.content.strip()[:60] if first else "Planning chat",
+                    "language": conversation.language,
+                }
+            )
         if len(batch) < 100:
             return results
 
 
-def get_sofia_conversation(business_id: str, conversation_id: str, *, db: Session,
-                           principal: AuthenticatedPrincipal):
+def get_sofia_conversation(
+    business_id: str,
+    conversation_id: str,
+    *,
+    db: Session,
+    principal: AuthenticatedPrincipal,
+):
     context = _authorize(db, principal, business_id)
     conversation = _conversation(db, context, conversation_id)
-    return {"conversation_id": conversation_id, "language": conversation.language,
-        "messages": [{"role": m.role, "content": m.content} for m in _messages(db, context, conversation_id)]}
+    return {
+        "conversation_id": conversation_id,
+        "language": conversation.language,
+        "messages": [
+            {"role": m.role, "content": m.content}
+            for m in _messages(db, context, conversation_id)
+        ],
+    }
 
 
-def get_latest_sofia_conversation(business_id: str, *, db: Session, principal: AuthenticatedPrincipal):
+def get_latest_sofia_conversation(
+    business_id: str, *, db: Session, principal: AuthenticatedPrincipal
+):
     context = _authorize(db, principal, business_id)
     conversations = repository.list_conversations_scoped(db, context, limit=1)
     if not conversations:
         return None
-    return get_sofia_conversation(business_id, conversations[0].id, db=db, principal=principal)
+    return get_sofia_conversation(
+        business_id, conversations[0].id, db=db, principal=principal
+    )
 
 
 @rollback_on_failure
-def sofia_chat(business_id: str, request: SofiaChatRequest, *, db: Session,
-               principal: AuthenticatedPrincipal):
+def sofia_chat(
+    business_id: str,
+    request: SofiaChatRequest,
+    *,
+    db: Session,
+    principal: AuthenticatedPrincipal,
+):
     context = _authorize(db, principal, business_id, write=True)
     profile = _profile(db, context)
     conversation_id = request.conversation_id or str(uuid4())
     preferences = accounts.language_preferences(db, principal)
-    conversation_language = request.conversation_language or preferences["conversation_language"]
+    conversation_language = (
+        request.conversation_language or preferences["conversation_language"]
+    )
     messages = []
     if request.conversation_id:
         conversation = _conversation(db, context, conversation_id)
-        conversation_language = request.conversation_language or conversation.language or conversation_language
+        conversation_language = (
+            request.conversation_language
+            or conversation.language
+            or conversation_language
+        )
         messages = _recent_messages(
-            db, context, conversation_id, limit=MAX_HISTORY_MESSAGES - 1,
+            db,
+            context,
+            conversation_id,
+            limit=MAX_HISTORY_MESSAGES - 1,
         )
     user_message = Message("user", request.message.strip())
     messages.append(user_message)
     adapters.validate_sofia_chat_input(
-        profile, messages, language=conversation_language,
+        profile,
+        messages,
+        language=conversation_language,
     )
     reservation, replay = entitlement_service.reserve_usage(
-        db, principal, business_id=business_id, metric="sofia_request",
+        db,
+        principal,
+        business_id=business_id,
+        metric="sofia_request",
         idempotency_key=request.idempotency_key,
     )
     if replay:
@@ -191,13 +275,22 @@ def sofia_chat(business_id: str, request: SofiaChatRequest, *, db: Session,
     # No locks, ORM instances, or pending writes survive the provider wait.
     Transactions(db).rollback()
     try:
-        reply = _run_provider(context, "sofia_chat", lambda: adapters.chat_with_sofia(profile, messages, language=conversation_language),
-                              "Sebastián could not respond. Please try again.",
-                              LanguagePreferences(preferences["interface_language"], conversation_language, None))
+        reply = _run_provider(
+            context,
+            "sofia_chat",
+            lambda: adapters.chat_with_sofia(
+                profile, messages, language=conversation_language
+            ),
+            "Sebastián could not respond. Please try again.",
+            LanguagePreferences(
+                preferences["interface_language"], conversation_language, None
+            ),
+        )
     except _ProviderAuthenticationFailure:
         if reservation is not None:
             entitlement_service.release_usage_for_nonbillable_failure(
-                db, [reservation.id],
+                db,
+                [reservation.id],
             )
         raise
     except ApplicationError:
@@ -211,23 +304,52 @@ def sofia_chat(business_id: str, request: SofiaChatRequest, *, db: Session,
         conversation = _conversation(db, context, conversation_id, lock=True)
         conversation.language = conversation_language
     else:
-        repository.add_conversation_scoped(db, context, Conversation(id=conversation_id, language=conversation_language))
-    repository.add_message_scoped(db, context, conversation_id, role="user", content=user_message.content)
+        repository.add_conversation_scoped(
+            db,
+            context,
+            Conversation(id=conversation_id, language=conversation_language),
+        )
+    repository.add_message_scoped(
+        db, context, conversation_id, role="user", content=user_message.content
+    )
     assistant_message_id = repository.add_message_scoped(
-        db, context, conversation_id, role="assistant", content=reply,
+        db,
+        context,
+        conversation_id,
+        role="assistant",
+        content=reply,
     )
     Transactions(db).commit()
     if reservation is not None:
         entitlement_service.finish_usage(
-            db, reservation.id, succeeded=True, result_id=assistant_message_id,
+            db,
+            reservation.id,
+            succeeded=True,
+            result_id=assistant_message_id,
         )
-    return {"conversation_id": conversation_id, "reply": reply, "language": conversation_language}
+    return {
+        "conversation_id": conversation_id,
+        "reply": reply,
+        "language": conversation_language,
+    }
 
 
 @rollback_on_failure
-def generate_sofia_conversation_draft(business_id: str, conversation_id: str, *, db: Session,
-                                      principal: AuthenticatedPrincipal, request: AIGenerationRequest | None = None) -> Draft:
-    return _generate(business_id, db=db, principal=principal, conversation_id=conversation_id, request=request)
+def generate_sofia_conversation_draft(
+    business_id: str,
+    conversation_id: str,
+    *,
+    db: Session,
+    principal: AuthenticatedPrincipal,
+    request: AIGenerationRequest | None = None,
+) -> Draft:
+    return _generate(
+        business_id,
+        db=db,
+        principal=principal,
+        conversation_id=conversation_id,
+        request=request,
+    )
 
 
 def _generate(business_id, *, db, principal, conversation_id=None, request=None):
@@ -236,26 +358,49 @@ def _generate(business_id, *, db, principal, conversation_id=None, request=None)
     request = request or AIGenerationRequest()
     preferences = accounts.language_preferences(db, principal)
     business_preferences = accounts.business_preferences(db, principal, business_id)
-    conversation_language = request.conversation_language or preferences["conversation_language"]
-    content_language = request.marketing_content_language or business_preferences["marketing_content_language"]
-    kwargs = {"recent_posts": [{"title": d.title, "caption": d.caption, "platform": d.platform}
-                               for d in repository.recent_drafts_scoped(db, context)]}
+    conversation_language = (
+        request.conversation_language or preferences["conversation_language"]
+    )
+    content_language = (
+        request.marketing_content_language
+        or business_preferences["marketing_content_language"]
+    )
+    kwargs = {
+        "recent_posts": [
+            {"title": d.title, "caption": d.caption, "platform": d.platform}
+            for d in repository.recent_drafts_scoped(db, context)
+        ]
+    }
     if conversation_id:
         conversation = _conversation(db, context, conversation_id)
-        conversation_language = request.conversation_language or conversation.language or conversation_language
+        conversation_language = (
+            request.conversation_language
+            or conversation.language
+            or conversation_language
+        )
         instructions = [
             message.content
             for message in _recent_messages(db, context, conversation_id)
             if message.role == "user"
         ]
         if not instructions:
-            raise ApplicationError(ErrorKind.INVALID_INPUT, "The conversation has no campaign instructions")
+            raise ApplicationError(
+                ErrorKind.INVALID_INPUT, "The conversation has no campaign instructions"
+            )
         kwargs["campaign_instructions"] = "\n".join(instructions[-10:])
-    kwargs.update(conversation_language=conversation_language, marketing_content_language=content_language)
-    languages = LanguagePreferences(preferences["interface_language"], conversation_language, content_language)
+    kwargs.update(
+        conversation_language=conversation_language,
+        marketing_content_language=content_language,
+    )
+    languages = LanguagePreferences(
+        preferences["interface_language"], conversation_language, content_language
+    )
     generation_service.validate_marketing_content_input(profile, **kwargs)
     leo_reservation, leo_replay = entitlement_service.reserve_usage(
-        db, principal, business_id=business_id, metric="leo_generation",
+        db,
+        principal,
+        business_id=business_id,
+        metric="leo_generation",
         idempotency_key=request.idempotency_key,
     )
     if leo_replay:
@@ -265,39 +410,59 @@ def _generate(business_id, *, db, principal, conversation_id=None, request=None)
         Transactions(db).commit()
     Transactions(db).rollback()
     try:
-        generated = _run_provider(context, "conversation_draft" if conversation_id else "generate_content",
+        generated = _run_provider(
+            context,
+            "conversation_draft" if conversation_id else "generate_content",
             lambda: generation_service.generate_marketing_content(profile, **kwargs),
-            "Sebastián and Valeria could not generate the draft", languages)
+            "Sebastián and Valeria could not generate the draft",
+            languages,
+        )
     except _ProviderAuthenticationFailure:
         if reservations:
             entitlement_service.release_usage_for_nonbillable_failure(
-                db, [item.id for item in reservations],
+                db,
+                [item.id for item in reservations],
             )
         raise
     except ApplicationError:
         if reservations:
             entitlement_service.finish_usage_batch(
-                db, [item.id for item in reservations], succeeded=False,
+                db,
+                [item.id for item in reservations],
+                succeeded=False,
             )
         raise
     if reservations:
         entitlement_service.finish_usage_batch(
-            db, [item.id for item in reservations], succeeded=True,
+            db,
+            [item.id for item in reservations],
+            succeeded=True,
         )
     context = _authorize(db, principal, business_id, generation=True, lock=True)
     if conversation_id:
         _conversation(db, context, conversation_id, lock=True)
     # Never accept resource IDs, ownership, approval, or publication state from AI output.
-    draft = Draft(**{key: generated[key] for key in
-        ("video_script", "title", "caption", "platform", "image_prompt")}, status="pending", source="ai", marketing_content_language=content_language)
+    draft = Draft(
+        **{
+            key: generated[key]
+            for key in ("video_script", "title", "caption", "platform", "image_prompt")
+        },
+        status="pending",
+        source="ai",
+        marketing_content_language=content_language,
+    )
     destination = generated["platform"].strip().lower()
     # Instagram is a creative target, not an implemented publishing destination.
-    draft.publish_destinations = [destination] if destination in {"facebook", "tiktok"} else []
+    draft.publish_destinations = (
+        [destination] if destination in {"facebook", "tiktok"} else []
+    )
     draft_id = repository.add_draft_scoped(db, context, draft)
     Transactions(db).commit()
     if reservations:
         entitlement_service.finish_usage_batch(
-            db, [item.id for item in reservations], succeeded=True,
+            db,
+            [item.id for item in reservations],
+            succeeded=True,
             result_id=draft_id,
         )
     context = _authorize(db, principal, business_id)
@@ -305,8 +470,13 @@ def _generate(business_id, *, db, principal, conversation_id=None, request=None)
 
 
 @rollback_on_failure
-def delete_sofia_conversation(business_id: str, conversation_id: str, *, db: Session,
-                              principal: AuthenticatedPrincipal):
+def delete_sofia_conversation(
+    business_id: str,
+    conversation_id: str,
+    *,
+    db: Session,
+    principal: AuthenticatedPrincipal,
+):
     context = _authorize(db, principal, business_id, write=True, lock=True)
     _conversation(db, context, conversation_id, lock=True)
     repository.delete_conversation_scoped(db, context, conversation_id)

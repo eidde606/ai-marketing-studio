@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.auth import get_authenticated_principal, verify_token
+from app.auth import get_authenticated_principal
 from app.database import get_db
 from app.errors import ApplicationError, ErrorKind
 from app.features.access.principal import AuthenticatedPrincipal
@@ -36,10 +36,7 @@ class InstagramCallbackAccessLogRedactionMiddleware:
         receive: Receive,
         send: Send,
     ) -> None:
-        if (
-            scope["type"] != "http"
-            or scope.get("path") not in self.CALLBACK_PATHS
-        ):
+        if scope["type"] != "http" or scope.get("path") not in self.CALLBACK_PATHS:
             await self.app(scope, receive, send)
             return
 
@@ -78,7 +75,10 @@ def start_instagram_connection(
     try:
         return {
             "authorization_url": service.start_connection(
-                db, business_id, principal, frontend_origin=frontend_origin,
+                db,
+                business_id,
+                principal,
+                frontend_origin=frontend_origin,
             )
         }
     except ApplicationError as exc:
@@ -108,7 +108,10 @@ async def instagram_callback(
 
     try:
         status = await service.complete_authorization(
-            db, authorization, code, principal=principal,
+            db,
+            authorization,
+            code,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

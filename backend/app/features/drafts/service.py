@@ -1,4 +1,5 @@
 """Draft and business rules, orchestration, and transaction boundaries."""
+
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -58,12 +59,22 @@ def require_pending_draft(db: Session, draft_id: str) -> Draft:
 
 def _authorized_draft(db, principal, draft_id, permission, *, include_deleted=False):
     context = require_draft_permission(
-        db, principal, draft_id, permission, include_deleted=include_deleted,
+        db,
+        principal,
+        draft_id,
+        permission,
+        include_deleted=include_deleted,
     )
-    draft = repository.lock_draft_scoped(db, context, draft_id, include_deleted=include_deleted)
+    draft = repository.lock_draft_scoped(
+        db, context, draft_id, include_deleted=include_deleted
+    )
     # READ COMMITTED: membership/role may have changed while the row lock waited.
     context = require_draft_permission(
-        db, principal, draft_id, permission, include_deleted=include_deleted,
+        db,
+        principal,
+        draft_id,
+        permission,
+        include_deleted=include_deleted,
     )
     if draft is None:
         raise DraftError(DraftErrorKind.NOT_FOUND)
@@ -73,7 +84,9 @@ def _authorized_draft(db, principal, draft_id, permission, *, include_deleted=Fa
 
 
 def _save(db, principal, context, draft_id, values, permission):
-    if not repository.update_draft_scoped(db, context, draft_id, expected_status="pending", values=values):
+    if not repository.update_draft_scoped(
+        db, context, draft_id, expected_status="pending", values=values
+    ):
         Transactions(db).rollback()
         raise DraftError(DraftErrorKind.NOT_PENDING)
     require_draft_permission(db, principal, draft_id, permission)
@@ -83,16 +96,28 @@ def _save(db, principal, context, draft_id, values, permission):
 
 
 @rollback_on_failure
-def create_draft(request: DraftCreate, db: Session, *, principal: AuthenticatedPrincipal) -> Draft:
-    context = require_permission(db, principal, request.business_id, Permission.EDIT_CONTENT)
+def create_draft(
+    request: DraftCreate, db: Session, *, principal: AuthenticatedPrincipal
+) -> Draft:
+    context = require_permission(
+        db, principal, request.business_id, Permission.EDIT_CONTENT
+    )
     destination = request.platform.strip().lower()
     if destination not in {"facebook", "tiktok", "instagram"}:
         raise ApplicationError(ErrorKind.INVALID_INPUT, "Unsupported creative platform")
     values = request.model_dump()
-    values["marketing_content_language"] = request.marketing_content_language or accounts.business_preferences(
-        db, principal, request.business_id,
-    )["marketing_content_language"]
-    draft = Draft(**values, publish_destinations=[destination] if destination != "instagram" else [])
+    values["marketing_content_language"] = (
+        request.marketing_content_language
+        or accounts.business_preferences(
+            db,
+            principal,
+            request.business_id,
+        )["marketing_content_language"]
+    )
+    draft = Draft(
+        **values,
+        publish_destinations=[destination] if destination != "instagram" else [],
+    )
     draft_id = repository.add_draft_scoped(db, context, draft)
     if draft_id is None:
         raise DraftError(DraftErrorKind.BUSINESS_NOT_FOUND)
@@ -102,47 +127,85 @@ def create_draft(request: DraftCreate, db: Session, *, principal: AuthenticatedP
     return repository.get_draft_scoped(db, context, draft_id)
 
 
-def list_drafts(business_id: str, include_deleted_published: bool, db: Session, *,
-                principal: AuthenticatedPrincipal) -> list[Draft]:
+def list_drafts(
+    business_id: str,
+    include_deleted_published: bool,
+    db: Session,
+    *,
+    principal: AuthenticatedPrincipal,
+) -> list[Draft]:
     context = require_permission(db, principal, business_id, Permission.READ)
     # Preserve the existing complete-list HTTP contract, using bounded SQL pages.
     result = []
     while True:
-        page = repository.list_drafts_scoped(db, context, include_deleted_published=include_deleted_published,
-                                            limit=100, offset=len(result))
+        page = repository.list_drafts_scoped(
+            db,
+            context,
+            include_deleted_published=include_deleted_published,
+            limit=100,
+            offset=len(result),
+        )
         result.extend(page)
         if len(page) < 100:
             return result
 
 
 @rollback_on_failure
-def delete_draft(draft_id: str, db: Session, *, principal: AuthenticatedPrincipal) -> Draft:
-    context, draft = _authorized_draft(db, principal, draft_id, Permission.EDIT_CONTENT, include_deleted=True)
+def delete_draft(
+    draft_id: str, db: Session, *, principal: AuthenticatedPrincipal
+) -> Draft:
+    context, draft = _authorized_draft(
+        db, principal, draft_id, Permission.EDIT_CONTENT, include_deleted=True
+    )
     if draft.deleted_at is not None:
         return draft
-    permission = Permission.EDIT_CONTENT if draft.status == "pending" else Permission.APPROVE_CONTENT
+    permission = (
+        Permission.EDIT_CONTENT
+        if draft.status == "pending"
+        else Permission.APPROVE_CONTENT
+    )
     context = require_draft_permission(db, principal, draft_id, permission)
-    if repository.soft_delete_if_idle_scoped(db, context, draft_id, datetime.now(timezone.utc)) is None:
+    if (
+        repository.soft_delete_if_idle_scoped(
+            db, context, draft_id, datetime.now(timezone.utc)
+        )
+        is None
+    ):
         Transactions(db).rollback()
         raise DraftError(DraftErrorKind.DELETE_IN_PROGRESS)
     require_draft_permission(
-        db, principal, draft_id, permission, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        permission,
+        include_deleted=True,
     )
     Transactions(db).commit()
     context = require_draft_permission(
-        db, principal, draft_id, Permission.READ, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
+        include_deleted=True,
     )
     return repository.get_draft_scoped(db, context, draft_id, include_deleted=True)
 
 
 @rollback_on_failure
-def update_draft_destinations(draft_id: str, request: DraftDestinationsUpdate, db: Session, *,
-                              principal: AuthenticatedPrincipal) -> Draft:
+def update_draft_destinations(
+    draft_id: str,
+    request: DraftDestinationsUpdate,
+    db: Session,
+    *,
+    principal: AuthenticatedPrincipal,
+) -> Draft:
     context, draft = _authorized_draft(db, principal, draft_id, Permission.EDIT_CONTENT)
     destinations = request.destinations
     if len(destinations) != len(set(destinations)):
         raise DraftError(DraftErrorKind.DUPLICATE_DESTINATIONS)
-    if "tiktok" in destinations and not ((draft.media_type == "video" and draft.video_url) or draft.image_url):
+    if "tiktok" in destinations and not (
+        (draft.media_type == "video" and draft.video_url) or draft.image_url
+    ):
         raise DraftError(DraftErrorKind.TIKTOK_MEDIA_REQUIRED)
     if "instagram" in destinations:
         if not instagram_publishing.supports_instagram_image(draft):
@@ -157,35 +220,86 @@ def update_draft_destinations(draft_id: str, request: DraftDestinationsUpdate, d
         connected_destinations,
     ):
         raise DraftError(DraftErrorKind.SOCIAL_ACCOUNTS_NOT_CONNECTED)
-    return _save(db, principal, context, draft_id, {"publish_destinations": destinations}, Permission.EDIT_CONTENT)
+    return _save(
+        db,
+        principal,
+        context,
+        draft_id,
+        {"publish_destinations": destinations},
+        Permission.EDIT_CONTENT,
+    )
 
 
 @rollback_on_failure
-def approve_draft(draft_id: str, db: Session, *, principal: AuthenticatedPrincipal) -> Draft:
-    context, draft = _authorized_draft(db, principal, draft_id, Permission.APPROVE_CONTENT)
-    if (draft.image_status in {"generating", "needs_review"}
-            or draft.video_status in {"generating", "uploading", "needs_review"}
-            or repository.has_active_revision_scoped(db, context, draft_id)):
-        raise ApplicationError(ErrorKind.CONFLICT, "Resolve pending media operations before approval")
-    if (any(destination not in {"facebook", "instagram", "tiktok"} for destination in draft.publish_destinations)
-            or len(draft.publish_destinations) != len(set(draft.publish_destinations))):
-        raise ApplicationError(ErrorKind.CONFLICT, "Choose supported publishing destinations before approval")
+def approve_draft(
+    draft_id: str, db: Session, *, principal: AuthenticatedPrincipal
+) -> Draft:
+    context, draft = _authorized_draft(
+        db, principal, draft_id, Permission.APPROVE_CONTENT
+    )
+    if (
+        draft.image_status in {"generating", "needs_review"}
+        or draft.video_status in {"generating", "uploading", "needs_review"}
+        or repository.has_active_revision_scoped(db, context, draft_id)
+    ):
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "Resolve pending media operations before approval"
+        )
+    if any(
+        destination not in {"facebook", "instagram", "tiktok"}
+        for destination in draft.publish_destinations
+    ) or len(draft.publish_destinations) != len(set(draft.publish_destinations)):
+        raise ApplicationError(
+            ErrorKind.CONFLICT,
+            "Choose supported publishing destinations before approval",
+        )
     if "instagram" in draft.publish_destinations:
         if not instagram_publishing.supports_instagram_image(draft):
             raise DraftError(DraftErrorKind.INSTAGRAM_MEDIA_REQUIRED)
         instagram_publishing.get_publish_ready_connection(db, context)
-    if draft.media_type == "video" and (draft.video_status != "completed" or not draft.video_url):
+    if draft.media_type == "video" and (
+        draft.video_status != "completed" or not draft.video_url
+    ):
         raise DraftError(DraftErrorKind.VIDEO_NOT_READY)
-    return _save(db, principal, context, draft_id, {"status": "approved"}, Permission.APPROVE_CONTENT)
+    return _save(
+        db,
+        principal,
+        context,
+        draft_id,
+        {"status": "approved"},
+        Permission.APPROVE_CONTENT,
+    )
 
 
 @rollback_on_failure
-def update_draft(draft_id: str, request: DraftUpdate, db: Session, *, principal: AuthenticatedPrincipal) -> Draft:
+def update_draft(
+    draft_id: str,
+    request: DraftUpdate,
+    db: Session,
+    *,
+    principal: AuthenticatedPrincipal,
+) -> Draft:
     context, _ = _authorized_draft(db, principal, draft_id, Permission.EDIT_CONTENT)
-    return _save(db, principal, context, draft_id, {"title": request.title, "caption": request.caption}, Permission.EDIT_CONTENT)
+    return _save(
+        db,
+        principal,
+        context,
+        draft_id,
+        {"title": request.title, "caption": request.caption},
+        Permission.EDIT_CONTENT,
+    )
 
 
 @rollback_on_failure
-def reject_draft(draft_id: str, db: Session, *, principal: AuthenticatedPrincipal) -> Draft:
+def reject_draft(
+    draft_id: str, db: Session, *, principal: AuthenticatedPrincipal
+) -> Draft:
     context, _ = _authorized_draft(db, principal, draft_id, Permission.APPROVE_CONTENT)
-    return _save(db, principal, context, draft_id, {"status": "rejected"}, Permission.APPROVE_CONTENT)
+    return _save(
+        db,
+        principal,
+        context,
+        draft_id,
+        {"status": "rejected"},
+        Permission.APPROVE_CONTENT,
+    )

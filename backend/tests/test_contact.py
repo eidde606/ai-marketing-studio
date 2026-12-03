@@ -116,8 +116,7 @@ def test_contact_rate_limit_is_per_client_address(
     )
 
     responses = [
-        contact_client.post("/public/contact", json=_payload())
-        for _ in range(6)
+        contact_client.post("/public/contact", json=_payload()) for _ in range(6)
     ]
 
     assert [response.status_code for response in responses] == [

@@ -1,4 +1,5 @@
 """TikTok OAuth provider calls."""
+
 import os
 from urllib.parse import urlencode
 
@@ -6,6 +7,7 @@ import httpx
 
 TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
+
 
 def requested_scopes() -> list[str]:
     scopes = ["user.info.basic"]
@@ -32,7 +34,11 @@ def _validate_tokens(result: dict, *, needs_refresh: bool) -> dict:
     if any(not isinstance(result.get(key), str) or not result[key] for key in required):
         raise ValueError("TikTok token response is incomplete")
     expires_in = result.get("expires_in")
-    if isinstance(expires_in, bool) or not isinstance(expires_in, int) or expires_in <= 0:
+    if (
+        isinstance(expires_in, bool)
+        or not isinstance(expires_in, int)
+        or expires_in <= 0
+    ):
         raise ValueError("TikTok token expiry is invalid")
     return result
 

@@ -42,8 +42,8 @@ def get_storage_client():
 
 
 def _validate_image_path(
-        storage_path: str,
-        business_id: str,
+    storage_path: str,
+    business_id: str,
 ) -> str:
     """
     Ensure the requested image belongs to the expected
@@ -58,7 +58,7 @@ def _validate_image_path(
 
     try:
         UUID(business_id)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         raise ValueError("Invalid business ID.") from None
 
     if not isinstance(storage_path, str):
@@ -67,18 +67,11 @@ def _validate_image_path(
     expected_prefix = f"businesses/{business_id}/"
 
     if not storage_path.startswith(expected_prefix):
-        raise ValueError(
-            "Image does not belong to the specified business."
-        )
+        raise ValueError("Image does not belong to the specified business.")
 
-    filename = storage_path[len(expected_prefix):]
+    filename = storage_path[len(expected_prefix) :]
 
-    if (
-            not filename
-            or "/" in filename
-            or "\\" in filename
-            or filename in {".", ".."}
-    ):
+    if not filename or "/" in filename or "\\" in filename or filename in {".", ".."}:
         raise ValueError("Invalid image storage path.")
 
     if not filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
@@ -88,9 +81,9 @@ def _validate_image_path(
 
 
 def upload_marketing_image(
-        image_bytes: bytes,
-        business_id: str,
-        content_type: str = "image/png",
+    image_bytes: bytes,
+    business_id: str,
+    content_type: str = "image/png",
 ) -> str:
     """Upload an image and return its private storage path."""
 
@@ -114,14 +107,12 @@ def upload_marketing_image(
 
     try:
         UUID(business_id)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         raise ValueError("Invalid business ID.") from None
 
     extension = extensions[content_type]
 
-    storage_path = (
-        f"businesses/{business_id}/{uuid4()}.{extension}"
-    )
+    storage_path = f"businesses/{business_id}/{uuid4()}.{extension}"
 
     client = get_storage_client()
     bucket = _storage_bucket()
@@ -141,8 +132,8 @@ def upload_marketing_image(
 
 
 def download_marketing_image(
-        storage_path: str,
-        business_id: str,
+    storage_path: str,
+    business_id: str,
 ) -> bytes:
     """
     Download an original image from private Supabase Storage.
@@ -166,24 +157,20 @@ def download_marketing_image(
         raise StorageUnavailableError("Supabase Storage is unavailable") from None
 
     if not isinstance(image_bytes, bytes):
-        raise ValueError(
-            "Supabase did not return valid image bytes."
-        )
+        raise ValueError("Supabase did not return valid image bytes.")
 
     if not image_bytes:
         raise ValueError("Downloaded image is empty.")
 
     if len(image_bytes) > MAX_IMAGE_SIZE:
-        raise ValueError(
-            "Downloaded image exceeds the 20 MB size limit."
-        )
+        raise ValueError("Downloaded image exceeds the 20 MB size limit.")
 
     return image_bytes
 
 
 def delete_marketing_image(
-        storage_path: str,
-        business_id: str,
+    storage_path: str,
+    business_id: str,
 ) -> None:
     """Delete one newly uploaded image after its database attach was rejected."""
     validated_path = _validate_image_path(
@@ -199,10 +186,10 @@ def delete_marketing_image(
 
 
 def get_marketing_image_url(
-        storage_path: str,
-        expires_in: int = 3600,
-        *,
-        context: TenantAccess,
+    storage_path: str,
+    expires_in: int = 3600,
+    *,
+    context: TenantAccess,
 ) -> str:
     """Create a temporary URL only for a validated object in the tenant."""
 
@@ -211,7 +198,7 @@ def get_marketing_image_url(
     if not isinstance(storage_path, str) or not storage_path:
         raise ValueError("Storage path cannot be empty.")
     prefix = f"businesses/{context.business_id}/"
-    suffix = storage_path[len(prefix):] if storage_path.startswith(prefix) else ""
+    suffix = storage_path[len(prefix) :] if storage_path.startswith(prefix) else ""
     if (
         not suffix
         or "\\" in suffix
@@ -221,9 +208,7 @@ def get_marketing_image_url(
         raise ValueError("Storage path must belong to the authorized business.")
 
     if expires_in < 1 or expires_in > 3600:
-        raise ValueError(
-            "URL expiration must be between 1 and 3600 seconds."
-        )
+        raise ValueError("URL expiration must be between 1 and 3600 seconds.")
 
     client = get_storage_client()
     bucket = _storage_bucket()
@@ -238,11 +223,11 @@ def get_marketing_image_url(
 
 
 def upload_marketing_video(
-        video_bytes: bytes,
-        business_id: str,
-        *,
-        storage_path: str | None = None,
-        upsert: bool = False,
+    video_bytes: bytes,
+    business_id: str,
+    *,
+    storage_path: str | None = None,
+    upsert: bool = False,
 ) -> str:
     """Upload an MP4 video to private Supabase storage."""
 
@@ -258,14 +243,14 @@ def upload_marketing_video(
 
     try:
         UUID(business_id)
-    except (ValueError, TypeError, AttributeError):
+    except ValueError, TypeError, AttributeError:
         raise ValueError("Invalid business ID.") from None
 
     if storage_path is None:
         storage_path = f"businesses/{business_id}/{uuid4()}.mp4"
     else:
         prefix = f"businesses/{business_id}/"
-        suffix = storage_path[len(prefix):] if storage_path.startswith(prefix) else ""
+        suffix = storage_path[len(prefix) :] if storage_path.startswith(prefix) else ""
         if (
             not suffix
             or any(part in {"", ".", ".."} for part in suffix.split("/"))

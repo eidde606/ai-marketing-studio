@@ -1,4 +1,5 @@
 """Authorized manual upload, image generation and revision workflows."""
+
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -20,7 +21,7 @@ from app.storage_service import (
     upload_marketing_video,
 )
 from app.transactions import Transactions
-from . import generation_service, image_processing, repository
+from . import image_processing, repository
 from .image_provider import edit_marketing_image, generate_marketing_image
 
 logger = logging.getLogger(__name__)
@@ -62,10 +63,17 @@ def _draft(
     include_deleted: bool = False,
 ) -> tuple[TenantAccess, Draft]:
     context = access.require_draft_permission(
-        db, principal, draft_id, permission, include_deleted=include_deleted,
+        db,
+        principal,
+        draft_id,
+        permission,
+        include_deleted=include_deleted,
     )
     draft = drafts.get_draft_scoped(
-        db, context, draft_id, include_deleted=include_deleted,
+        db,
+        context,
+        draft_id,
+        include_deleted=include_deleted,
     )
     if draft is None:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
@@ -97,10 +105,9 @@ def _revision(
 
 
 def _has_video_operation(db: Session, context: TenantAccess, draft_id: str) -> bool:
-    return (
-        repository.has_active_attempt_scoped(db, context, draft_id)
-        or repository.has_unstored_attempt_scoped(db, context, draft_id)
-    )
+    return repository.has_active_attempt_scoped(
+        db, context, draft_id
+    ) or repository.has_unstored_attempt_scoped(db, context, draft_id)
 
 
 def prepare_manual_video_upload(
@@ -109,12 +116,16 @@ def prepare_manual_video_upload(
     draft_id: str,
 ) -> Draft:
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.UPLOAD_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.UPLOAD_MEDIA,
     )
-    if (
-        draft.video_status in ("generating", "completed", "uploading")
-        or _has_video_operation(db, context, draft.id)
-    ):
+    if draft.video_status in (
+        "generating",
+        "completed",
+        "uploading",
+    ) or _has_video_operation(db, context, draft.id):
         raise _failure(
             ErrorKind.CONFLICT,
             "This draft already has a video or an active video operation",
@@ -129,7 +140,10 @@ def save_manual_video_upload(
     video_bytes: bytes,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft.id, Permission.UPLOAD_MEDIA,
+        db,
+        principal,
+        draft.id,
+        Permission.UPLOAD_MEDIA,
     )
     current = drafts.get_draft_scoped(db, context, draft.id)
     if current is None or current.business_id != draft.business_id:
@@ -139,7 +153,10 @@ def save_manual_video_upload(
         or current.video_status in ("generating", "completed", "uploading")
         or _has_video_operation(db, context, current.id)
     ):
-        raise _failure(ErrorKind.CONFLICT, "This draft already has a video or an active video operation")
+        raise _failure(
+            ErrorKind.CONFLICT,
+            "This draft already has a video or an active video operation",
+        )
     try:
         storage_path = upload_marketing_video(
             video_bytes=video_bytes,
@@ -155,7 +172,10 @@ def save_manual_video_upload(
         ) from None
 
     context = access.require_draft_permission(
-        db, principal, draft.id, Permission.UPLOAD_MEDIA,
+        db,
+        principal,
+        draft.id,
+        Permission.UPLOAD_MEDIA,
     )
     if not repository.update_draft_media_scoped(
         db,
@@ -185,7 +205,10 @@ def prepare_manual_image_upload(
     draft_id: str,
 ) -> tuple[TenantAccess, Draft]:
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.UPLOAD_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.UPLOAD_MEDIA,
     )
     if (
         draft.media_type == "video"
@@ -212,7 +235,9 @@ def save_manual_image_upload(
     image_bytes: bytes,
 ) -> dict[str, str]:
     context, current = prepare_manual_image_upload(
-        db, principal, draft.id,
+        db,
+        principal,
+        draft.id,
     )
     if current.business_id != draft.business_id:
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
@@ -238,7 +263,10 @@ def save_manual_image_upload(
 
     try:
         context = access.require_draft_permission(
-            db, principal, draft.id, Permission.UPLOAD_MEDIA,
+            db,
+            principal,
+            draft.id,
+            Permission.UPLOAD_MEDIA,
         )
     except ApplicationError:
         Transactions(db).rollback()
@@ -279,7 +307,9 @@ def list_reusable_images(
     draft_id: str,
 ) -> list[dict[str, str]]:
     context, _draft_record = prepare_manual_image_upload(
-        db, principal, draft_id,
+        db,
+        principal,
+        draft_id,
     )
     return [
         {
@@ -307,7 +337,9 @@ def reuse_image(
     source_draft_id: str,
 ) -> dict[str, str]:
     context, target = prepare_manual_image_upload(
-        db, principal, draft_id,
+        db,
+        principal,
+        draft_id,
     )
     if source_draft_id == draft_id:
         raise _failure(ErrorKind.INVALID_INPUT, "Choose an image from another draft")
@@ -351,7 +383,10 @@ def reuse_image(
 
     try:
         context = access.require_draft_permission(
-            db, principal, draft_id, Permission.UPLOAD_MEDIA,
+            db,
+            principal,
+            draft_id,
+            Permission.UPLOAD_MEDIA,
         )
     except ApplicationError:
         Transactions(db).rollback()
@@ -395,7 +430,11 @@ def video_preview(
     draft_id: str,
 ) -> dict[str, str]:
     context, draft = _draft(
-        db, principal, draft_id, Permission.READ, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
+        include_deleted=True,
     )
     if (
         draft.media_type != "video"
@@ -422,7 +461,11 @@ def generate_image(
     draft_id: str,
 ) -> dict[str, str]:
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.GENERATE_MEDIA, lock=True,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
+        lock=True,
     )
     draft = repository.lock_draft_scoped(db, context, draft_id)
     if draft is None:
@@ -431,17 +474,23 @@ def generate_image(
         raise _failure(ErrorKind.CONFLICT, "Only pending drafts can be edited")
     if (
         draft.video_url
-        or draft.video_status in ("pending", "generating", "uploading", "needs_review", "completed")
+        or draft.video_status
+        in ("pending", "generating", "uploading", "needs_review", "completed")
         or _has_video_operation(db, context, draft.id)
     ):
         raise _failure(ErrorKind.CONFLICT, "A video or video operation already exists")
 
     entitlement_service.assert_image_generation_disabled(
-        db, context.business_id,
+        db,
+        context.business_id,
     )
     generation_id = str(uuid4())
     if not repository.reserve_image_generation_scoped(
-        db, context, draft_id, generation_id, datetime.now(timezone.utc),
+        db,
+        context,
+        draft_id,
+        generation_id,
+        datetime.now(timezone.utc),
     ):
         Transactions(db).rollback()
         _draft(db, principal, draft_id, Permission.GENERATE_MEDIA)
@@ -466,7 +515,10 @@ def generate_image(
         )
         Transactions(db).rollback()
         repository.mark_image_generation_failed_scoped(
-            db, context, draft_id, generation_id,
+            db,
+            context,
+            draft_id,
+            generation_id,
         )
         Transactions(db).commit()
         raise _failure(
@@ -476,17 +528,27 @@ def generate_image(
 
     try:
         context = access.require_draft_permission(
-            db, principal, draft_id, Permission.GENERATE_MEDIA,
+            db,
+            principal,
+            draft_id,
+            Permission.GENERATE_MEDIA,
         )
     except ApplicationError:
         Transactions(db).rollback()
         repository.mark_image_generation_failed_scoped(
-            db, context, draft_id, generation_id,
+            db,
+            context,
+            draft_id,
+            generation_id,
         )
         Transactions(db).commit()
         raise
     if not repository.save_generated_image_scoped(
-        db, context, draft_id, generation_id, storage_path,
+        db,
+        context,
+        draft_id,
+        generation_id,
+        storage_path,
     ):
         Transactions(db).rollback()
         raise _failure(
@@ -516,7 +578,11 @@ def image_preview(
     draft_id: str,
 ) -> dict[str, str]:
     context, draft = _draft(
-        db, principal, draft_id, Permission.READ, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
+        include_deleted=True,
     )
     if not draft.image_url:
         raise _failure(ErrorKind.NOT_FOUND, "This draft does not have an image")
@@ -538,7 +604,10 @@ def reset_image(
     draft_id: str,
 ) -> dict[str, str]:
     context, _draft_record = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
     if not repository.reset_image_generation_scoped(db, context, draft_id, cutoff):
@@ -595,13 +664,19 @@ def create_image_revision(
         )
 
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     if not repository.lock_draft_revisions_scoped(db, context, draft_id):
         Transactions(db).rollback()
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     if (
         draft.image_status != "completed"
@@ -620,7 +695,8 @@ def create_image_revision(
         )
 
     entitlement_service.assert_image_generation_disabled(
-        db, context.business_id,
+        db,
+        context.business_id,
     )
     revision = ImageRevision(
         draft_id=draft.id,
@@ -656,7 +732,10 @@ def create_image_revision(
 
     try:
         context = access.require_draft_permission(
-            db, principal, draft_id, Permission.GENERATE_MEDIA,
+            db,
+            principal,
+            draft_id,
+            Permission.GENERATE_MEDIA,
         )
     except ApplicationError:
         Transactions(db).rollback()
@@ -680,13 +759,17 @@ def create_image_revision(
             "The proposed revision was not applied.",
         )
     if not repository.save_ready_revision_scoped(
-        db, context, revision_id, revised_path,
+        db,
+        context,
+        revision_id,
+        revised_path,
     ):
         Transactions(db).rollback()
         raise _failure(ErrorKind.CONFLICT, "This revision is no longer active")
     Transactions(db).commit()
     return _revision_response(
-        _revision(db, context, draft_id, revision_id), context,
+        _revision(db, context, draft_id, revision_id),
+        context,
     )
 
 
@@ -709,7 +792,10 @@ def accept_image_revision(
     revision_id: str,
 ) -> dict:
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     revision = _revision(db, context, draft_id, revision_id)
     if revision.status != "ready" or not revision.revised_image_path:
@@ -730,7 +816,10 @@ def accept_image_revision(
         Transactions(db).rollback()
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
     context, draft = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     revision = _revision(db, context, draft_id, revision_id)
     if (
@@ -765,13 +854,19 @@ def reject_image_revision(
     revision_id: str,
 ) -> dict[str, str]:
     context, _draft_record = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     if not repository.lock_draft_revisions_scoped(db, context, draft_id):
         Transactions(db).rollback()
         raise _failure(ErrorKind.NOT_FOUND, "Draft not found")
     context, _draft_record = _pending_draft(
-        db, principal, draft_id, Permission.GENERATE_MEDIA,
+        db,
+        principal,
+        draft_id,
+        Permission.GENERATE_MEDIA,
     )
     revision = _revision(db, context, draft_id, revision_id)
     if revision.status != "ready":

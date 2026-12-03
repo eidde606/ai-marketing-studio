@@ -1,4 +1,5 @@
 """Explicit, fail-closed policy. AI authorization is separate from future quotas."""
+
 from enum import Enum
 
 
@@ -30,20 +31,37 @@ class Permission(str, Enum):
     ARCHIVE_BUSINESS = "archive_business"
 
 
-_MEMBER = frozenset({
-    Permission.READ, Permission.EDIT_CONTENT, Permission.MANAGE_CAMPAIGNS,
-    Permission.USE_SOFIA, Permission.USE_LEO, Permission.USE_EDIAN,
-    Permission.GENERATE_MEDIA,
-    Permission.UPLOAD_MEDIA, Permission.SUBMIT_FOR_APPROVAL,
-})
-_ADMIN = _MEMBER | frozenset({
-    Permission.APPROVE_CONTENT, Permission.PUBLISH, Permission.MANAGE_CONNECTIONS,
-    Permission.MANAGE_HEYGEN_ASSETS, Permission.EDIT_BUSINESS, Permission.MANAGE_MEMBERS,
-    Permission.MANAGE_BILLING,
-})
-_OWNER = _ADMIN | frozenset({
-    Permission.MANAGE_ADMINS, Permission.MANAGE_OWNERS, Permission.ARCHIVE_BUSINESS,
-})
+_MEMBER = frozenset(
+    {
+        Permission.READ,
+        Permission.EDIT_CONTENT,
+        Permission.MANAGE_CAMPAIGNS,
+        Permission.USE_SOFIA,
+        Permission.USE_LEO,
+        Permission.USE_EDIAN,
+        Permission.GENERATE_MEDIA,
+        Permission.UPLOAD_MEDIA,
+        Permission.SUBMIT_FOR_APPROVAL,
+    }
+)
+_ADMIN = _MEMBER | frozenset(
+    {
+        Permission.APPROVE_CONTENT,
+        Permission.PUBLISH,
+        Permission.MANAGE_CONNECTIONS,
+        Permission.MANAGE_HEYGEN_ASSETS,
+        Permission.EDIT_BUSINESS,
+        Permission.MANAGE_MEMBERS,
+        Permission.MANAGE_BILLING,
+    }
+)
+_OWNER = _ADMIN | frozenset(
+    {
+        Permission.MANAGE_ADMINS,
+        Permission.MANAGE_OWNERS,
+        Permission.ARCHIVE_BUSINESS,
+    }
+)
 _GRANTS = {Role.OWNER: _OWNER, Role.ADMIN: _ADMIN, Role.MEMBER: _MEMBER}
 
 

@@ -1,4 +1,5 @@
 """HTTP translation shared by route boundaries, never imported by services."""
+
 from fastapi import HTTPException
 
 from app.errors import ApplicationError, ErrorKind

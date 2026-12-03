@@ -50,7 +50,9 @@ def test_oauth_callback_access_log_redaction_preserves_route_query(path):
 
     asyncio.run(
         InstagramCallbackAccessLogRedactionMiddleware(app)(
-            protocol_scope, lambda: None, send,
+            protocol_scope,
+            lambda: None,
+            send,
         )
     )
     assert observed == {
@@ -83,7 +85,9 @@ def test_instagram_callback_log_redaction_does_not_change_other_routes():
 
     asyncio.run(
         InstagramCallbackAccessLogRedactionMiddleware(app)(
-            protocol_scope, lambda: None, send,
+            protocol_scope,
+            lambda: None,
+            send,
         )
     )
     assert protocol_scope["query_string"] == b"code=facebook-code&state=facebook-state"
@@ -143,7 +147,9 @@ def callback_state(engine, business_id, page_id, state="test-state"):
         db.commit()
 
 
-def test_start_uses_instagram_configuration_and_business_page(isolated_client, monkeypatch):
+def test_start_uses_instagram_configuration_and_business_page(
+    isolated_client, monkeypatch
+):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
     monkeypatch.setattr(
@@ -173,25 +179,41 @@ def test_start_uses_instagram_configuration_and_business_page(isolated_client, m
         assert state.facebook_page_id == "page-a"
         assert state.user_id == "test-authorized-user"
         expires_at = state.expires_at.replace(tzinfo=timezone.utc)
-        assert before + timedelta(minutes=10) <= expires_at <= after + timedelta(minutes=10)
+        assert (
+            before + timedelta(minutes=10)
+            <= expires_at
+            <= after + timedelta(minutes=10)
+        )
 
 
 @pytest.mark.parametrize(
     "failure, expected_status, expected_message",
     [
         ("missing_business", 404, "No se encontró el negocio seleccionado."),
-        ("disconnected_page", 409, "Conecta primero una página de Facebook para este negocio."),
         (
-                "multiple_pages",
-                409,
-                "Desconecta las páginas adicionales de Facebook de este negocio antes de conectar Instagram.",
+            "disconnected_page",
+            409,
+            "Conecta primero una página de Facebook para este negocio.",
         ),
-        ("configuration", 409, "La conexión de Instagram no está configurada en el servidor."),
+        (
+            "multiple_pages",
+            409,
+            "Desconecta las páginas adicionales de Facebook de este negocio antes de conectar Instagram.",
+        ),
+        (
+            "configuration",
+            409,
+            "La conexión de Instagram no está configurada en el servidor.",
+        ),
         ("value_error", 409, "Invalid authorization URL"),
     ],
 )
 def test_start_error_contracts_do_not_persist_state(
-        isolated_client, monkeypatch, failure, expected_status, expected_message,
+    isolated_client,
+    monkeypatch,
+    failure,
+    expected_status,
+    expected_message,
 ):
     client, engine = isolated_client
     business_id = "missing-business"
@@ -203,14 +225,16 @@ def test_start_error_contracts_do_not_persist_state(
                 db.commit()
         elif failure == "multiple_pages":
             with Session(engine) as db:
-                db.add(SocialAccount(
-                    business_id=business_id,
-                    platform="facebook",
-                    platform_account_id="page-b",
-                    account_name="Other Facebook Page",
-                    encrypted_access_token="encrypted-page-token-b",
-                    connection_status="connected",
-                ))
+                db.add(
+                    SocialAccount(
+                        business_id=business_id,
+                        platform="facebook",
+                        platform_account_id="page-b",
+                        account_name="Other Facebook Page",
+                        encrypted_access_token="encrypted-page-token-b",
+                        connection_status="connected",
+                    )
+                )
                 db.commit()
 
     build_url = Mock()
@@ -221,7 +245,8 @@ def test_start_error_contracts_do_not_persist_state(
     monkeypatch.setattr("app.features.instagram.provider.build_login_url", build_url)
 
     response = client.get(
-        "/auth/instagram/start", params={"business_id": business_id},
+        "/auth/instagram/start",
+        params={"business_id": business_id},
     )
 
     assert response.status_code == expected_status
@@ -235,7 +260,8 @@ def test_start_error_contracts_do_not_persist_state(
 
 
 def test_instagram_start_rechecks_permission_before_persisting_state(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.errors import ApplicationError, ErrorKind
     from app.features.instagram import service
@@ -259,7 +285,8 @@ def test_instagram_start_rechecks_permission_before_persisting_state(
     )
 
     response = client.get(
-        "/auth/instagram/start", params={"business_id": business_id},
+        "/auth/instagram/start",
+        params={"business_id": business_id},
     )
 
     assert response.status_code == 404
@@ -268,7 +295,8 @@ def test_instagram_start_rechecks_permission_before_persisting_state(
 
 
 def test_instagram_start_rejects_untrusted_frontend_origin(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -290,7 +318,8 @@ def test_instagram_start_rejects_untrusted_frontend_origin(
 
 
 def test_instagram_callback_returns_to_allowlisted_initiating_origin(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine, suffix="origin")
@@ -315,10 +344,14 @@ def test_instagram_callback_returns_to_allowlisted_initiating_origin(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
@@ -326,13 +359,15 @@ def test_instagram_callback_returns_to_allowlisted_initiating_origin(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "page-origin",
-            "instagram_business_account": {
-                "id": "ig-origin",
-                "username": "business-account",
-            },
-        }),
+        _async_value(
+            {
+                "id": "page-origin",
+                "instagram_business_account": {
+                    "id": "ig-origin",
+                    "username": "business-account",
+                },
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.service.encrypt_token",
@@ -355,7 +390,8 @@ def test_instagram_callback_returns_to_allowlisted_initiating_origin(
 
 
 def test_instagram_callback_rejects_tampered_origin_inside_state(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -373,8 +409,7 @@ def test_instagram_callback_rejects_tampered_origin_inside_state(
     )["state"][0]
     state_parts = state.split(".", 2)
     tampered_state = (
-        f"{state_parts[0]}.aHR0cHM6Ly91bnRydXN0ZWQuaW52YWxpZA."
-        f"{state_parts[2]}"
+        f"{state_parts[0]}.aHR0cHM6Ly91bnRydXN0ZWQuaW52YWxpZA.{state_parts[2]}"
     )
     exchange = AsyncMock()
     monkeypatch.setattr(
@@ -396,7 +431,9 @@ def test_instagram_callback_rejects_tampered_origin_inside_state(
 
 
 @pytest.mark.parametrize("business_exists", [False, True])
-def test_start_service_exposes_typed_application_errors(isolated_client, business_exists):
+def test_start_service_exposes_typed_application_errors(
+    isolated_client, business_exists
+):
     from app.features.instagram import service
 
     _, engine = isolated_client
@@ -406,11 +443,13 @@ def test_start_service_exposes_typed_application_errors(isolated_client, busines
             db.commit()
         error_type = (
             service.ConnectionStartConflictError
-            if business_exists else service.BusinessNotFoundError
+            if business_exists
+            else service.BusinessNotFoundError
         )
         with pytest.raises(error_type):
             service.start_connection(
-                db, "business-a",
+                db,
+                "business-a",
                 grant_test_owner(db, ["business-a"] if business_exists else ()),
             )
 
@@ -425,7 +464,8 @@ def test_start_requires_authentication_without_creating_state(isolated_client):
     app.dependency_overrides.pop(get_authenticated_principal)
 
     response = client.get(
-        "/auth/instagram/start", params={"business_id": business_id},
+        "/auth/instagram/start",
+        params={"business_id": business_id},
     )
 
     assert response.status_code == 401
@@ -435,7 +475,8 @@ def test_start_requires_authentication_without_creating_state(isolated_client):
 
 
 def test_instagram_member_cannot_manage_connection_or_complete_oauth(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, page_id = create_business(engine)
@@ -446,17 +487,23 @@ def test_instagram_member_cannot_manage_connection_or_complete_oauth(
         exchange,
     )
     with Session(engine) as db:
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=business_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=business_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
 
     start = client.get(
-        "/auth/instagram/start", params={"business_id": business_id},
+        "/auth/instagram/start",
+        params={"business_id": business_id},
     )
     listing = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     )
     callback = client.get(
         "/auth/instagram/callback",
@@ -472,7 +519,8 @@ def test_instagram_member_cannot_manage_connection_or_complete_oauth(
 
 
 def test_instagram_callback_rechecks_membership_before_saving_credentials(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.errors import ApplicationError, ErrorKind
     from app.features.instagram import service
@@ -486,10 +534,14 @@ def test_instagram_callback_rechecks_membership_before_saving_credentials(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
@@ -497,10 +549,12 @@ def test_instagram_callback_rechecks_membership_before_saving_credentials(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "page-a",
-            "instagram_business_account": {"id": "ig-a", "username": "account"},
-        }),
+        _async_value(
+            {
+                "id": "page-a",
+                "instagram_business_account": {"id": "ig-a", "username": "account"},
+            }
+        ),
     )
     original = service.access.require_permission
     checks = 0
@@ -577,7 +631,7 @@ def test_invalid_and_replayed_callbacks_never_call_meta(isolated_client, monkeyp
 
 
 def test_missing_permissions_are_not_reported_as_authorized(
-        isolated_client, monkeypatch
+    isolated_client, monkeypatch
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -594,19 +648,26 @@ def test_missing_permissions_are_not_reported_as_authorized(
         "app.features.instagram.service.encrypt_token",
         lambda token: f"encrypted:{token}",
     )
-    pages = AsyncMock(return_value=[{
-        "id": "page-a",
-    }])
+    pages = AsyncMock(
+        return_value=[
+            {
+                "id": "page-a",
+            }
+        ]
+    )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
         pages,
     )
-    account_lookup = AsyncMock(return_value={
-        "id": "page-a",
-        "instagram_business_account": {
-            "id": "ig-a", "username": "holacompravibes",
-        },
-    })
+    account_lookup = AsyncMock(
+        return_value={
+            "id": "page-a",
+            "instagram_business_account": {
+                "id": "ig-a",
+                "username": "holacompravibes",
+            },
+        }
+    )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
         account_lookup,
@@ -621,7 +682,8 @@ def test_missing_permissions_are_not_reported_as_authorized(
         "#instagram_result=linked_not_api_authorized"
     )
     connection = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert connection["status"] == "linked_not_api_authorized"
     assert connection["username"] == "holacompravibes"
@@ -631,7 +693,7 @@ def test_missing_permissions_are_not_reported_as_authorized(
 
 
 def test_discovery_uses_only_the_businesss_authorized_page(
-        isolated_client, monkeypatch
+    isolated_client, monkeypatch
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -642,28 +704,37 @@ def test_discovery_uses_only_the_businesss_authorized_page(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
-        _async_value([
-            {
-                "id": "another-page",
-            },
-            {
-                "id": "page-a",
-            },
-        ]),
+        _async_value(
+            [
+                {
+                    "id": "another-page",
+                },
+                {
+                    "id": "page-a",
+                },
+            ]
+        ),
     )
-    account_lookup = AsyncMock(return_value={
-        "id": "page-a",
-        "instagram_business_account": {
-            "id": "ig-a", "username": "holacompravibes",
-        },
-    })
+    account_lookup = AsyncMock(
+        return_value={
+            "id": "page-a",
+            "instagram_business_account": {
+                "id": "ig-a",
+                "username": "holacompravibes",
+            },
+        }
+    )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
         account_lookup,
@@ -682,7 +753,8 @@ def test_discovery_uses_only_the_businesss_authorized_page(
         "#instagram_result=connected_and_authorized"
     )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "connected_and_authorized"
     assert status["username"] == "holacompravibes"
@@ -697,7 +769,8 @@ def test_discovery_uses_only_the_businesss_authorized_page(
 
 
 def test_page_list_missing_authorized_page_does_not_fall_back_to_another_page(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine, suffix="missing")
@@ -708,10 +781,14 @@ def test_page_list_missing_authorized_page_does_not_fall_back_to_another_page(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     managed_pages = AsyncMock(return_value=[{"id": "unrelated-page"}])
     monkeypatch.setattr(
@@ -731,9 +808,7 @@ def test_page_list_missing_authorized_page_does_not_fall_back_to_another_page(
     )
 
     assert callback.status_code == 303
-    assert callback.headers["location"].endswith(
-        "#instagram_result=discovery_error"
-    )
+    assert callback.headers["location"].endswith("#instagram_result=discovery_error")
     account_lookup.assert_not_awaited()
     status = client.get(
         "/auth/instagram/accounts",
@@ -745,7 +820,8 @@ def test_page_list_missing_authorized_page_does_not_fall_back_to_another_page(
 
 
 def test_non_expiring_token_is_saved_without_invented_expiry(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -756,10 +832,14 @@ def test_non_expiring_token_is_saved_without_invented_expiry(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
@@ -767,13 +847,15 @@ def test_non_expiring_token_is_saved_without_invented_expiry(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "page-a",
-            "instagram_business_account": {
-                "id": "ig-a",
-                "username": "business-account",
-            },
-        }),
+        _async_value(
+            {
+                "id": "page-a",
+                "instagram_business_account": {
+                    "id": "ig-a",
+                    "username": "business-account",
+                },
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.service.encrypt_token",
@@ -804,10 +886,14 @@ def test_wrong_page_account_relationship_is_rejected(isolated_client, monkeypatc
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     pages = AsyncMock(return_value=[{"id": "other-page"}])
     monkeypatch.setattr(
@@ -826,7 +912,8 @@ def test_wrong_page_account_relationship_is_rejected(isolated_client, monkeypatc
         follow_redirects=False,
     )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "discovery_error"
     assert status["username"] is None
@@ -834,7 +921,7 @@ def test_wrong_page_account_relationship_is_rejected(isolated_client, monkeypatc
 
 
 def test_missing_instagram_account_is_reported_without_discovery_failure(
-        isolated_client, monkeypatch
+    isolated_client, monkeypatch
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -855,14 +942,15 @@ def test_missing_instagram_account_is_reported_without_discovery_failure(
         follow_redirects=False,
     )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "not_connected"
     assert status["username"] is None
 
 
 def test_missing_instagram_username_does_not_reject_account(
-        isolated_client, monkeypatch
+    isolated_client, monkeypatch
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -874,10 +962,12 @@ def test_missing_instagram_username_does_not_reject_account(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "page-a",
-            "instagram_business_account": {"id": "ig-a"},
-        }),
+        _async_value(
+            {
+                "id": "page-a",
+                "instagram_business_account": {"id": "ig-a"},
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.service.encrypt_token",
@@ -890,15 +980,14 @@ def test_missing_instagram_username_does_not_reject_account(
         follow_redirects=False,
     )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "connected_and_authorized"
     assert status["username"] is None
 
 
-def test_page_lookup_must_return_the_authorized_page_id(
-        isolated_client, monkeypatch
-):
+def test_page_lookup_must_return_the_authorized_page_id(isolated_client, monkeypatch):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
     callback_state(engine, business_id, "page-a")
@@ -909,12 +998,15 @@ def test_page_lookup_must_return_the_authorized_page_id(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "different-page",
-            "instagram_business_account": {
-                "id": "ig-a", "username": "holacompravibes",
-            },
-        }),
+        _async_value(
+            {
+                "id": "different-page",
+                "instagram_business_account": {
+                    "id": "ig-a",
+                    "username": "holacompravibes",
+                },
+            }
+        ),
     )
 
     client.get(
@@ -923,14 +1015,15 @@ def test_page_lookup_must_return_the_authorized_page_id(
         follow_redirects=False,
     )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "discovery_error"
     assert status["username"] is None
 
 
 def test_malformed_page_lookup_response_is_safely_rejected(
-        isolated_client, monkeypatch, caplog
+    isolated_client, monkeypatch, caplog
 ):
     client, engine = isolated_client
     business_id, _ = create_business(engine)
@@ -952,16 +1045,19 @@ def test_malformed_page_lookup_response_is_safely_rejected(
             follow_redirects=False,
         )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "discovery_error"
     assert "sensitive-code" not in caplog.text
     assert "test-state" not in caplog.text
-    assert "Instagram account lookup returned an invalid account structure" in caplog.text
+    assert (
+        "Instagram account lookup returned an invalid account structure" in caplog.text
+    )
 
 
 def test_page_lookup_meta_error_is_logged_without_sensitive_data(
-        isolated_client, monkeypatch, caplog
+    isolated_client, monkeypatch, caplog
 ):
     from app.features.instagram.provider import MetaAPIError
 
@@ -989,7 +1085,8 @@ def test_page_lookup_meta_error_is_logged_without_sensitive_data(
             follow_redirects=False,
         )
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "permission_error"
     assert "Instagram account lookup failed (Meta status=403, code=10)" in caplog.text
@@ -998,7 +1095,7 @@ def test_page_lookup_meta_error_is_logged_without_sensitive_data(
 
 
 def test_provider_uses_user_token_for_page_listing_and_separate_page_lookup(
-        monkeypatch,
+    monkeypatch,
 ):
     from app.features.instagram import provider
 
@@ -1008,7 +1105,8 @@ def test_provider_uses_user_token_for_page_listing_and_separate_page_lookup(
         {
             "id": "page-a",
             "instagram_business_account": {
-                "id": "ig-a", "username": "holacompravibes",
+                "id": "ig-a",
+                "username": "holacompravibes",
             },
         },
     ]
@@ -1041,7 +1139,8 @@ def test_provider_uses_user_token_for_page_listing_and_separate_page_lookup(
     async def discover():
         pages = await provider.get_managed_pages("test-user-token")
         page = await provider.get_page_instagram_account(
-            "test-user-token", "page-a",
+            "test-user-token",
+            "page-a",
         )
         return pages, page
 
@@ -1150,7 +1249,8 @@ def test_provider_rejects_malformed_page_and_page_lookup_responses(monkeypatch):
             await provider.get_managed_pages("test-user-token")
         with pytest.raises(ValueError, match="invalid Page response"):
             await provider.get_page_instagram_account(
-                "test-user-token", "page-a",
+                "test-user-token",
+                "page-a",
             )
 
     asyncio.run(discover())
@@ -1184,7 +1284,8 @@ def test_provider_preserves_meta_error_details_without_response_body(monkeypatch
     async def lookup():
         with pytest.raises(provider.MetaAPIError) as error:
             await provider.get_page_instagram_account(
-                "test-user-token", "page-a",
+                "test-user-token",
+                "page-a",
             )
         assert error.value.status_code == 403
         assert error.value.error_code == 200
@@ -1204,14 +1305,14 @@ def test_provider_preserves_meta_error_details_without_response_body(monkeypatch
     ],
 )
 def test_short_lived_token_response_validation(
-        monkeypatch, short_payload, expected_reason,
+    monkeypatch,
+    short_payload,
+    expected_reason,
 ):
     from app.features.instagram.provider import TokenExchangeError
 
     with pytest.raises(TokenExchangeError) as error:
-        asyncio.run(
-            _exchange_token_responses(monkeypatch, [short_payload, {}])
-        )
+        asyncio.run(_exchange_token_responses(monkeypatch, [short_payload, {}]))
     assert error.value.reason_code == expected_reason
 
 
@@ -1222,34 +1323,35 @@ def test_short_lived_token_response_validation(
         ([], "long_token_invalid_response"),
         ({}, "long_token_missing_access_token"),
         (
-                {"access_token": 123, "expires_in": 3600},
-                "long_token_invalid_access_token_type",
+            {"access_token": 123, "expires_in": 3600},
+            "long_token_invalid_access_token_type",
         ),
         (
-                {"access_token": "", "expires_in": 3600},
-                "long_token_invalid_access_token_value",
-        ),
-
-        (
-                {"access_token": "long-token", "expires_in": "3600"},
-                "long_token_invalid_expires_in_type",
+            {"access_token": "", "expires_in": 3600},
+            "long_token_invalid_access_token_value",
         ),
         (
-                {"access_token": "long-token", "expires_in": True},
-                "long_token_invalid_expires_in_type",
+            {"access_token": "long-token", "expires_in": "3600"},
+            "long_token_invalid_expires_in_type",
         ),
         (
-                {"access_token": "long-token", "expires_in": 0},
-                "long_token_invalid_expires_in_value",
+            {"access_token": "long-token", "expires_in": True},
+            "long_token_invalid_expires_in_type",
         ),
         (
-                {"access_token": "long-token", "expires_in": -1},
-                "long_token_invalid_expires_in_value",
+            {"access_token": "long-token", "expires_in": 0},
+            "long_token_invalid_expires_in_value",
+        ),
+        (
+            {"access_token": "long-token", "expires_in": -1},
+            "long_token_invalid_expires_in_value",
         ),
     ],
 )
 def test_long_lived_token_response_validation(
-        monkeypatch, long_payload, expected_reason,
+    monkeypatch,
+    long_payload,
+    expected_reason,
 ):
     from app.features.instagram.provider import TokenExchangeError
 
@@ -1360,9 +1462,7 @@ def test_debug_token_uses_app_credentials_in_authorization_header(monkeypatch):
         },
     )
 
-    remaining = asyncio.run(
-        provider.get_token_expiration("private-input-token")
-    )
+    remaining = asyncio.run(provider.get_token_expiration("private-input-token"))
 
     assert remaining is not None
     assert 3598 <= remaining <= 3600
@@ -1389,9 +1489,7 @@ def test_debug_token_preserves_explicit_non_expiring_metadata(monkeypatch):
         },
     )
 
-    assert asyncio.run(
-        provider.get_token_expiration("private-input-token")
-    ) is None
+    assert asyncio.run(provider.get_token_expiration("private-input-token")) is None
 
 
 @pytest.mark.parametrize(
@@ -1451,7 +1549,9 @@ def test_debug_token_preserves_explicit_non_expiring_metadata(monkeypatch):
     ],
 )
 def test_debug_token_rejects_invalid_or_expired_metadata(
-    monkeypatch, payload, expected_reason,
+    monkeypatch,
+    payload,
+    expected_reason,
 ):
     from app.features.instagram import provider
 
@@ -1527,11 +1627,13 @@ def test_successful_facebook_token_exchange_preserves_parameters(monkeypatch):
         def __init__(self, timeout):
             self.responses = [
                 FakeResponse({"access_token": "short-token", "expires_in": 3600}),
-                FakeResponse({
-                    "access_token": "long-token",
-                    "expires_in": 5_184_000,
-                    "token_type": "bearer",
-                }),
+                FakeResponse(
+                    {
+                        "access_token": "long-token",
+                        "expires_in": 5_184_000,
+                        "token_type": "bearer",
+                    }
+                ),
             ]
 
         async def __aenter__(self):
@@ -1557,9 +1659,7 @@ def test_successful_facebook_token_exchange_preserves_parameters(monkeypatch):
 
     from app.features.instagram.provider import exchange_code_for_long_lived_token
 
-    result = asyncio.run(
-        exchange_code_for_long_lived_token("private-code")
-    )
+    result = asyncio.run(exchange_code_for_long_lived_token("private-code"))
     assert result == ("long-token", 5_184_000)
     assert calls[0][0].endswith("/oauth/access_token")
     assert calls[0][1]["code"] == "private-code"
@@ -1571,7 +1671,9 @@ def test_successful_facebook_token_exchange_preserves_parameters(monkeypatch):
 
 
 def test_token_exchange_logs_reason_without_sensitive_values(
-        isolated_client, monkeypatch, caplog,
+    isolated_client,
+    monkeypatch,
+    caplog,
 ):
     from app.features.instagram.provider import TokenExchangeError
 
@@ -1599,7 +1701,9 @@ def test_token_exchange_logs_reason_without_sensitive_values(
 
 
 def test_token_exchange_transport_failure_logs_only_exception_type(
-        isolated_client, monkeypatch, caplog,
+    isolated_client,
+    monkeypatch,
+    caplog,
 ):
     from app.features.instagram import provider
 
@@ -1617,7 +1721,8 @@ def test_token_exchange_transport_failure_logs_only_exception_type(
         fail_exchange,
     )
     with caplog.at_level(
-            logging.WARNING, logger="app.features.instagram.service",
+        logging.WARNING,
+        logger="app.features.instagram.service",
     ):
         response = client.get(
             "/auth/instagram/callback",
@@ -1632,9 +1737,13 @@ def test_token_exchange_transport_failure_logs_only_exception_type(
     assert "private-code" not in caplog.text
 
     with Session(engine) as db:
-        connection = db.query(InstagramConnection).filter_by(
-            business_id=business_id,
-        ).one()
+        connection = (
+            db.query(InstagramConnection)
+            .filter_by(
+                business_id=business_id,
+            )
+            .one()
+        )
         assert connection.status == "discovery_error"
 
 
@@ -1643,7 +1752,8 @@ def test_accounts_existing_business_preserves_unconnected_response(isolated_clie
     business_id, _ = create_business(engine)
 
     response = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     )
 
     assert response.status_code == 200
@@ -1654,32 +1764,39 @@ def test_accounts_existing_business_preserves_unconnected_response(isolated_clie
         "facebook_page_name": None,
         "granted_permissions": [],
         "missing_permissions": [
-            "instagram_basic", "instagram_content_publish",
-            "pages_show_list", "pages_read_engagement",
+            "instagram_basic",
+            "instagram_content_publish",
+            "pages_show_list",
+            "pages_read_engagement",
         ],
         "message": None,
     }
 
 
 def test_failed_reauthorization_preserves_authorized_connection_without_commit(
-        isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.features.instagram.service import _save_status
 
     _, engine = isolated_client
     business_id, _ = create_business(engine)
     with Session(engine) as db:
-        db.add(InstagramConnection(
-            business_id=business_id,
-            status="connected_and_authorized",
-            encrypted_access_token="preserved-token",
-            username="preserved-user",
-        ))
+        db.add(
+            InstagramConnection(
+                business_id=business_id,
+                status="connected_and_authorized",
+                encrypted_access_token="preserved-token",
+                username="preserved-user",
+            )
+        )
         db.commit()
     with Session(engine) as db:
         monkeypatch.setattr(db, "commit", lambda: pytest.fail("No downgrade commit"))
         _save_status(
-            db, business_id, grant_test_owner(db, [business_id]),
+            db,
+            business_id,
+            grant_test_owner(db, [business_id]),
             status="discovery_error",
         )
     with Session(engine) as db:
@@ -1693,7 +1810,8 @@ def test_accounts_missing_business_preserves_not_found_response(isolated_client)
     client, _ = isolated_client
 
     response = client.get(
-        "/auth/instagram/accounts", params={"business_id": "missing-business"},
+        "/auth/instagram/accounts",
+        params={"business_id": "missing-business"},
     )
 
     assert response.status_code == 404
@@ -1725,8 +1843,10 @@ def test_saved_connection_is_not_ready_after_business_page_changes(isolated_clie
                 encrypted_access_token="encrypted-token",
                 token_expires_at=datetime.now(timezone.utc) + timedelta(days=30),
                 granted_permissions=[
-                    "pages_show_list", "pages_read_engagement",
-                    "instagram_basic", "instagram_content_publish",
+                    "pages_show_list",
+                    "pages_read_engagement",
+                    "instagram_basic",
+                    "instagram_content_publish",
                 ],
                 status="connected_and_authorized",
             )
@@ -1734,14 +1854,15 @@ def test_saved_connection_is_not_ready_after_business_page_changes(isolated_clie
         db.commit()
 
     status = client.get(
-        "/auth/instagram/accounts", params={"business_id": business_id},
+        "/auth/instagram/accounts",
+        params={"business_id": business_id},
     ).json()
     assert status["status"] == "discovery_error"
     assert status["message"]
 
 
 def test_business_isolation_and_facebook_account_survive_instagram_reconnect(
-        isolated_client, monkeypatch
+    isolated_client, monkeypatch
 ):
     client, engine = isolated_client
     business_a, _ = create_business(engine, "a")
@@ -1757,8 +1878,10 @@ def test_business_isolation_and_facebook_account_survive_instagram_reconnect(
                 encrypted_access_token="old-instagram-token",
                 token_expires_at=datetime.now(timezone.utc) + timedelta(days=30),
                 granted_permissions=[
-                    "pages_show_list", "pages_read_engagement",
-                    "instagram_basic", "instagram_content_publish",
+                    "pages_show_list",
+                    "pages_read_engagement",
+                    "instagram_basic",
+                    "instagram_content_publish",
                 ],
                 status="connected_and_authorized",
             )
@@ -1775,12 +1898,15 @@ def test_business_isolation_and_facebook_account_survive_instagram_reconnect(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_page_instagram_account",
-        _async_value({
-            "id": "page-a",
-            "instagram_business_account": {
-                "id": "new-ig", "username": "holacompravibes",
-            },
-        }),
+        _async_value(
+            {
+                "id": "page-a",
+                "instagram_business_account": {
+                    "id": "new-ig",
+                    "username": "holacompravibes",
+                },
+            }
+        ),
     )
     client.get(
         "/auth/instagram/callback",
@@ -1788,19 +1914,26 @@ def test_business_isolation_and_facebook_account_survive_instagram_reconnect(
         follow_redirects=False,
     )
 
-    assert client.get(
-        "/auth/instagram/accounts", params={"business_id": business_b},
-    ).json()["status"] == "not_connected"
+    assert (
+        client.get(
+            "/auth/instagram/accounts",
+            params={"business_id": business_b},
+        ).json()["status"]
+        == "not_connected"
+    )
     facebook = client.get(
-        "/auth/facebook/accounts", params={"business_id": business_a},
+        "/auth/facebook/accounts",
+        params={"business_id": business_a},
     ).json()["accounts"]
-    assert facebook == [{
-        "id": facebook[0]["id"],
-        "platform": "facebook",
-        "page_id": "page-a",
-        "page_name": "Page a",
-        "connection_status": "connected",
-    }]
+    assert facebook == [
+        {
+            "id": facebook[0]["id"],
+            "platform": "facebook",
+            "page_id": "page-a",
+            "page_name": "Page a",
+            "connection_status": "connected",
+        }
+    ]
     with Session(engine) as db:
         saved_facebook = db.get(SocialAccount, facebook[0]["id"])
         assert saved_facebook.encrypted_access_token == "unchanged-facebook-token"
@@ -1810,9 +1943,14 @@ def test_business_isolation_and_facebook_account_survive_instagram_reconnect(
         assert saved_instagram.encrypted_access_token == (
             "encrypted:new-instagram-token"
         )
-        assert db.query(InstagramConnection).filter_by(
-            business_id=business_a,
-        ).count() == 1
+        assert (
+            db.query(InstagramConnection)
+            .filter_by(
+                business_id=business_a,
+            )
+            .count()
+            == 1
+        )
 
 
 def _async_value(value):
@@ -1870,10 +2008,14 @@ def _mock_authorized_user(monkeypatch):
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list", "pages_read_engagement", "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.service.encrypt_token",
@@ -1882,7 +2024,7 @@ def _mock_authorized_user(monkeypatch):
 
 
 def test_instagram_disconnect_is_business_scoped_and_clears_credentials(
-        isolated_client,
+    isolated_client,
 ):
     client, engine = isolated_client
     business_a = client.post(
@@ -1893,26 +2035,28 @@ def test_instagram_disconnect_is_business_scoped_and_clears_credentials(
         business_b = Business(name="Instagram business B")
         db.add(business_b)
         db.flush()
-        db.add_all([
-            InstagramConnection(
-                business_id=business_a,
-                instagram_account_id="ig-a",
-                username="account-a",
-                facebook_page_id="page-a",
-                encrypted_access_token="encrypted:secret-a",
-                granted_permissions=["instagram_basic"],
-                status="connected_and_authorized",
-            ),
-            InstagramConnection(
-                business_id=business_b.id,
-                instagram_account_id="ig-b",
-                username="account-b",
-                facebook_page_id="page-b",
-                encrypted_access_token="encrypted:secret-b",
-                granted_permissions=["instagram_basic"],
-                status="connected_and_authorized",
-            ),
-        ])
+        db.add_all(
+            [
+                InstagramConnection(
+                    business_id=business_a,
+                    instagram_account_id="ig-a",
+                    username="account-a",
+                    facebook_page_id="page-a",
+                    encrypted_access_token="encrypted:secret-a",
+                    granted_permissions=["instagram_basic"],
+                    status="connected_and_authorized",
+                ),
+                InstagramConnection(
+                    business_id=business_b.id,
+                    instagram_account_id="ig-b",
+                    username="account-b",
+                    facebook_page_id="page-b",
+                    encrypted_access_token="encrypted:secret-b",
+                    granted_permissions=["instagram_basic"],
+                    status="connected_and_authorized",
+                ),
+            ]
+        )
         business_b_id = business_b.id
         db.commit()
 
@@ -1941,7 +2085,11 @@ def test_instagram_disconnect_is_business_scoped_and_clears_credentials(
     [("development", True), ("production", False)],
 )
 def test_callback_diagnostic_is_dev_only_and_does_not_change_authorization(
-        isolated_client, monkeypatch, caplog, environment, diagnostic_runs,
+    isolated_client,
+    monkeypatch,
+    caplog,
+    environment,
+    diagnostic_runs,
 ):
     import logging
 
@@ -1951,9 +2099,7 @@ def test_callback_diagnostic_is_dev_only_and_does_not_change_authorization(
         suffix=f"diagnostic-{environment}",
     )
     with Session(engine) as db:
-        db.get(SocialAccount, page_record_id).platform_account_id = (
-            "1122820307587663"
-        )
+        db.get(SocialAccount, page_record_id).platform_account_id = "1122820307587663"
         db.commit()
     callback_state(
         engine,
@@ -1978,12 +2124,14 @@ def test_callback_diagnostic_is_dev_only_and_does_not_change_authorization(
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_granted_permissions",
-        _async_value({
-            "pages_show_list",
-            "pages_read_engagement",
-            "instagram_basic",
-            "instagram_content_publish",
-        }),
+        _async_value(
+            {
+                "pages_show_list",
+                "pages_read_engagement",
+                "instagram_basic",
+                "instagram_content_publish",
+            }
+        ),
     )
     monkeypatch.setattr(
         "app.features.instagram.provider.get_managed_pages",
@@ -2022,9 +2170,7 @@ def test_callback_diagnostic_is_dev_only_and_does_not_change_authorization(
     )
 
     assert callback.status_code == 303
-    assert callback.headers["location"].endswith(
-        "#instagram_result=discovery_error"
-    )
+    assert callback.headers["location"].endswith("#instagram_result=discovery_error")
     if diagnostic_runs:
         diagnostic_call.assert_awaited_once_with(
             callback_token,

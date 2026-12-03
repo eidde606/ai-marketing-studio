@@ -37,34 +37,42 @@ def _workspace(engine, *, business_id="billing-business", customer_id=None):
         org = CustomerOrganization(owner_user_id=user.id)
         db.add(org)
         db.flush()
-        db.add(Business(
-            id=business_id,
-            name=business_id,
-            customer_organization_id=org.id,
-        ))
-        db.add(BusinessMembership(
-            business_id=business_id,
-            user_id=user.id,
-            role="owner",
-            status="active",
-        ))
-        db.add(CustomerEntitlement(
-            organization_id=org.id,
-            status="trialing",
-            trial_started_at=datetime.now(timezone.utc),
-            trial_expires_at=datetime.now(timezone.utc) + timedelta(days=14),
-            limits={
-                "businesses": 1,
-                "leo_generations": 20,
-                "sofia_requests": 0,
-                "campaigns": 2,
-                "heygen_generations": 0,
-            },
-            stripe_customer_id=customer_id,
-        ))
+        db.add(
+            Business(
+                id=business_id,
+                name=business_id,
+                customer_organization_id=org.id,
+            )
+        )
+        db.add(
+            BusinessMembership(
+                business_id=business_id,
+                user_id=user.id,
+                role="owner",
+                status="active",
+            )
+        )
+        db.add(
+            CustomerEntitlement(
+                organization_id=org.id,
+                status="trialing",
+                trial_started_at=datetime.now(timezone.utc),
+                trial_expires_at=datetime.now(timezone.utc) + timedelta(days=14),
+                limits={
+                    "businesses": 1,
+                    "leo_generations": 20,
+                    "sofia_requests": 0,
+                    "campaigns": 2,
+                    "heygen_generations": 0,
+                },
+                stripe_customer_id=customer_id,
+            )
+        )
         db.commit()
         return org.id, AuthenticatedPrincipal(
-            auth.SUPABASE_ISSUER, auth.ALLOWED_USER_ID, user.id,
+            auth.SUPABASE_ISSUER,
+            auth.ALLOWED_USER_ID,
+            user.id,
         )
 
 
@@ -147,7 +155,8 @@ def test_webhook_rejects_bad_signatures_and_live_mode(isolated_client, monkeypat
 
 
 def test_subscription_webhook_is_tenant_bound_and_idempotent(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _enable_stripe(monkeypatch)
@@ -171,7 +180,9 @@ def test_subscription_webhook_is_tenant_bound_and_idempotent(
     )
     assert response.status_code == 200
     assert response.json() == {
-        "received": True, "duplicate": False, "processed": True,
+        "received": True,
+        "duplicate": False,
+        "processed": True,
     }
     with Session(engine) as db:
         entitlement = db.scalar(select(CustomerEntitlement))
@@ -220,7 +231,8 @@ def test_subscription_webhook_is_tenant_bound_and_idempotent(
 
 
 def test_subscription_updates_and_cancellation_follow_stripe_state(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _enable_stripe(monkeypatch)
@@ -232,11 +244,14 @@ def test_subscription_updates_and_cancellation_follow_stripe_state(
     )
     event["created"] = int(time.time())
     raw, signature = _signed_event(event)
-    assert client.post(
-        "/webhooks/stripe",
-        content=raw,
-        headers={"Stripe-Signature": signature},
-    ).json()["processed"] is True
+    assert (
+        client.post(
+            "/webhooks/stripe",
+            content=raw,
+            headers={"Stripe-Signature": signature},
+        ).json()["processed"]
+        is True
+    )
 
     updated_event = {
         **event,
@@ -251,11 +266,14 @@ def test_subscription_updates_and_cancellation_follow_stripe_state(
         },
     }
     raw, signature = _signed_event(updated_event)
-    assert client.post(
-        "/webhooks/stripe",
-        content=raw,
-        headers={"Stripe-Signature": signature},
-    ).json()["processed"] is True
+    assert (
+        client.post(
+            "/webhooks/stripe",
+            content=raw,
+            headers={"Stripe-Signature": signature},
+        ).json()["processed"]
+        is True
+    )
     with Session(engine) as db:
         entitlement = db.scalar(select(CustomerEntitlement))
         assert entitlement.status == "active"
@@ -275,11 +293,14 @@ def test_subscription_updates_and_cancellation_follow_stripe_state(
         },
     }
     raw, signature = _signed_event(deleted_event)
-    assert client.post(
-        "/webhooks/stripe",
-        content=raw,
-        headers={"Stripe-Signature": signature},
-    ).json()["processed"] is True
+    assert (
+        client.post(
+            "/webhooks/stripe",
+            content=raw,
+            headers={"Stripe-Signature": signature},
+        ).json()["processed"]
+        is True
+    )
     with Session(engine) as db:
         entitlement = db.scalar(select(CustomerEntitlement))
         assert entitlement.status == "canceled"
@@ -293,9 +314,7 @@ def test_webhook_cannot_bind_another_tenant_customer(isolated_client, monkeypatc
     organization_a, _ = _workspace(engine, business_id="business-a")
 
     with Session(engine) as db:
-        user = db.scalar(
-            select(User).where(User.auth_subject == auth.ALLOWED_USER_ID)
-        )
+        user = db.scalar(select(User).where(User.auth_subject == auth.ALLOWED_USER_ID))
         org_b = CustomerOrganization(owner_user_id=user.id + "-other")
         # A distinct owner is required by the organization uniqueness constraint.
         other_user = User(
@@ -309,17 +328,23 @@ def test_webhook_cannot_bind_another_tenant_customer(isolated_client, monkeypatc
         org_b.owner_user_id = other_user.id
         db.add(org_b)
         db.flush()
-        db.add(Business(
-            id="business-b", name="Business B", customer_organization_id=org_b.id,
-        ))
-        db.add(CustomerEntitlement(
-            organization_id=org_b.id,
-            status="trialing",
-            trial_started_at=datetime.now(timezone.utc),
-            trial_expires_at=datetime.now(timezone.utc) + timedelta(days=14),
-            stripe_customer_id="cus_other_tenant",
-            limits={"businesses": 1},
-        ))
+        db.add(
+            Business(
+                id="business-b",
+                name="Business B",
+                customer_organization_id=org_b.id,
+            )
+        )
+        db.add(
+            CustomerEntitlement(
+                organization_id=org_b.id,
+                status="trialing",
+                trial_started_at=datetime.now(timezone.utc),
+                trial_expires_at=datetime.now(timezone.utc) + timedelta(days=14),
+                stripe_customer_id="cus_other_tenant",
+                limits={"businesses": 1},
+            )
+        )
         db.commit()
 
     event = _subscription_event(
@@ -336,34 +361,46 @@ def test_webhook_cannot_bind_another_tenant_customer(isolated_client, monkeypatc
     )
     assert response.status_code == 409
     with Session(engine) as db:
-        assert db.scalar(
-            select(CustomerEntitlement).where(
-                CustomerEntitlement.organization_id == organization_a,
-            )
-        ).status == "trialing"
-        assert db.scalar(
-            select(CustomerEntitlement).where(
-                CustomerEntitlement.stripe_customer_id == "cus_other_tenant",
-            )
-        ).stripe_subscription_id is None
+        assert (
+            db.scalar(
+                select(CustomerEntitlement).where(
+                    CustomerEntitlement.organization_id == organization_a,
+                )
+            ).status
+            == "trialing"
+        )
+        assert (
+            db.scalar(
+                select(CustomerEntitlement).where(
+                    CustomerEntitlement.stripe_customer_id == "cus_other_tenant",
+                )
+            ).stripe_subscription_id
+            is None
+        )
 
 
 def test_payment_failure_blocks_ai_but_preserves_the_workspace(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _enable_stripe(monkeypatch)
     organization_id, principal = _workspace(engine, customer_id="cus_billing")
-    created, signature = _signed_event(_subscription_event(
-        "evt_subscription_created",
-        org_id=organization_id,
-        business_id="billing-business",
-    ))
-    assert client.post(
-        "/webhooks/stripe",
-        content=created,
-        headers={"Stripe-Signature": signature},
-    ).status_code == 200
+    created, signature = _signed_event(
+        _subscription_event(
+            "evt_subscription_created",
+            org_id=organization_id,
+            business_id="billing-business",
+        )
+    )
+    assert (
+        client.post(
+            "/webhooks/stripe",
+            content=created,
+            headers={"Stripe-Signature": signature},
+        ).status_code
+        == 200
+    )
 
     failed_event = {
         "id": "evt_payment_failed",
@@ -401,7 +438,8 @@ def test_payment_failure_blocks_ai_but_preserves_the_workspace(
 
 
 def test_incomplete_upgrade_does_not_consume_the_no_card_trial(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _enable_stripe(monkeypatch)
@@ -426,7 +464,8 @@ def test_incomplete_upgrade_does_not_consume_the_no_card_trial(
 
 
 def test_checkout_uses_server_config_and_owner_authorization(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _enable_stripe(monkeypatch)
@@ -445,11 +484,13 @@ def test_checkout_uses_server_config_and_owner_authorization(
     def fake_request(method, url, *, data, auth, timeout):
         requests.append((method, url, data, auth, timeout))
         if url.endswith(f"/prices/{_PRICE_ID}"):
-            return Response({
-                "id": _PRICE_ID,
-                "active": True,
-                "recurring": {"interval": "month", "interval_count": 1},
-            })
+            return Response(
+                {
+                    "id": _PRICE_ID,
+                    "active": True,
+                    "recurring": {"interval": "month", "interval_count": 1},
+                }
+            )
         return Response({"url": "https://checkout.stripe.com/c/pay_test"})
 
     monkeypatch.setattr(stripe_gateway.httpx, "request", fake_request)
@@ -474,9 +515,6 @@ def test_members_cannot_manage_billing(isolated_client, monkeypatch):
     _enable_stripe(monkeypatch)
     _, _ = _workspace(engine, business_id="member-business")
     with Session(engine) as db:
-        operator = db.scalar(
-            select(User).where(User.auth_subject == auth.ALLOWED_USER_ID)
-        )
         member = User(
             id="billing-member",
             auth_issuer=auth.SUPABASE_ISSUER,
@@ -485,15 +523,19 @@ def test_members_cannot_manage_billing(isolated_client, monkeypatch):
         )
         db.add(member)
         db.flush()
-        db.add(BusinessMembership(
-            business_id="member-business",
-            user_id=member.id,
-            role="member",
-            status="active",
-        ))
+        db.add(
+            BusinessMembership(
+                business_id="member-business",
+                user_id=member.id,
+                role="member",
+                status="active",
+            )
+        )
         db.commit()
         principal = AuthenticatedPrincipal(
-            auth.SUPABASE_ISSUER, member.auth_subject, member.id,
+            auth.SUPABASE_ISSUER,
+            member.auth_subject,
+            member.id,
         )
     from app.auth import get_authenticated_principal
 

@@ -1,4 +1,5 @@
 """Persistence queries for customer entitlements and usage reservations."""
+
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -26,7 +27,9 @@ def organization_for_owner(db: Session, user_id: str, *, lock: bool = False):
 
 
 def organization_by_id(db: Session, organization_id: str, *, lock: bool = False):
-    statement = select(CustomerOrganization).where(CustomerOrganization.id == organization_id)
+    statement = select(CustomerOrganization).where(
+        CustomerOrganization.id == organization_id
+    )
     if lock:
         statement = statement.with_for_update()
     return db.scalar(statement.execution_options(populate_existing=True))
@@ -39,7 +42,9 @@ def insert_organization(db: Session, user_id: str) -> CustomerOrganization:
     return organization
 
 
-def entitlement_for_organization(db: Session, organization_id: str, *, lock: bool = False):
+def entitlement_for_organization(
+    db: Session, organization_id: str, *, lock: bool = False
+):
     statement = select(CustomerEntitlement).where(
         CustomerEntitlement.organization_id == organization_id,
     )
@@ -48,7 +53,9 @@ def entitlement_for_organization(db: Session, organization_id: str, *, lock: boo
     return db.scalar(statement.execution_options(populate_existing=True))
 
 
-def insert_entitlement(db: Session, entitlement: CustomerEntitlement) -> CustomerEntitlement:
+def insert_entitlement(
+    db: Session, entitlement: CustomerEntitlement
+) -> CustomerEntitlement:
     db.add(entitlement)
     db.flush()
     return entitlement
@@ -57,7 +64,10 @@ def insert_entitlement(db: Session, entitlement: CustomerEntitlement) -> Custome
 def entitlement_for_business(db: Session, business_id: str, *, lock: bool = False):
     statement = (
         select(CustomerEntitlement)
-        .join(CustomerOrganization, CustomerOrganization.id == CustomerEntitlement.organization_id)
+        .join(
+            CustomerOrganization,
+            CustomerOrganization.id == CustomerEntitlement.organization_id,
+        )
         .join(Business, Business.customer_organization_id == CustomerOrganization.id)
         .where(Business.id == business_id)
     )
@@ -66,7 +76,9 @@ def entitlement_for_business(db: Session, business_id: str, *, lock: bool = Fals
     return db.scalar(statement.execution_options(populate_existing=True))
 
 
-def entitlement_by_stripe_customer(db: Session, customer_id: str, *, lock: bool = False):
+def entitlement_by_stripe_customer(
+    db: Session, customer_id: str, *, lock: bool = False
+):
     statement = select(CustomerEntitlement).where(
         CustomerEntitlement.stripe_customer_id == customer_id,
     )
@@ -75,7 +87,9 @@ def entitlement_by_stripe_customer(db: Session, customer_id: str, *, lock: bool 
     return db.scalar(statement.execution_options(populate_existing=True))
 
 
-def entitlement_by_stripe_subscription(db: Session, subscription_id: str, *, lock: bool = False):
+def entitlement_by_stripe_subscription(
+    db: Session, subscription_id: str, *, lock: bool = False
+):
     statement = select(CustomerEntitlement).where(
         CustomerEntitlement.stripe_subscription_id == subscription_id,
     )
@@ -90,9 +104,14 @@ def record_stripe_event(db: Session, event_id: str, event_type: str) -> None:
 
 
 def organization_for_business(db: Session, business_id: str, *, lock: bool = False):
-    statement = select(CustomerOrganization).join(
-        Business, Business.customer_organization_id == CustomerOrganization.id,
-    ).where(Business.id == business_id)
+    statement = (
+        select(CustomerOrganization)
+        .join(
+            Business,
+            Business.customer_organization_id == CustomerOrganization.id,
+        )
+        .where(Business.id == business_id)
+    )
     if lock:
         statement = statement.with_for_update(of=CustomerOrganization)
     return db.scalar(statement.execution_options(populate_existing=True))
@@ -115,9 +134,16 @@ def organization_for_business_scoped(
 
 
 def count_businesses(db: Session, organization_id: str) -> int:
-    return db.scalar(select(func.count()).select_from(Business).where(
-        Business.customer_organization_id == organization_id,
-    )) or 0
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Business)
+            .where(
+                Business.customer_organization_id == organization_id,
+            )
+        )
+        or 0
+    )
 
 
 def count_campaigns(
@@ -126,22 +152,35 @@ def count_campaigns(
     *,
     since: datetime | None = None,
 ) -> int:
-    statement = select(func.count()).select_from(Campaign).join(
-        Business, Business.id == Campaign.business_id,
-    ).where(Business.customer_organization_id == organization_id)
+    statement = (
+        select(func.count())
+        .select_from(Campaign)
+        .join(
+            Business,
+            Business.id == Campaign.business_id,
+        )
+        .where(Business.customer_organization_id == organization_id)
+    )
     if since is not None:
         statement = statement.where(Campaign.created_at >= since)
     return db.scalar(statement) or 0
 
 
 def usage_reservation_by_key(
-    db: Session, organization_id: str, metric: str, idempotency_key: str,
+    db: Session,
+    organization_id: str,
+    metric: str,
+    idempotency_key: str,
 ):
-    return db.scalar(select(AIUsageReservation).where(
-        AIUsageReservation.organization_id == organization_id,
-        AIUsageReservation.metric == metric,
-        AIUsageReservation.idempotency_key == idempotency_key,
-    ).execution_options(populate_existing=True))
+    return db.scalar(
+        select(AIUsageReservation)
+        .where(
+            AIUsageReservation.organization_id == organization_id,
+            AIUsageReservation.metric == metric,
+            AIUsageReservation.idempotency_key == idempotency_key,
+        )
+        .execution_options(populate_existing=True)
+    )
 
 
 def usage_reservation_by_key_scoped(
@@ -156,11 +195,13 @@ def usage_reservation_by_key_scoped(
         .scalar_subquery()
     )
     return db.scalar(
-        select(AIUsageReservation).where(
+        select(AIUsageReservation)
+        .where(
             AIUsageReservation.organization_id == organization_id,
             AIUsageReservation.metric == metric,
             AIUsageReservation.idempotency_key == idempotency_key,
-        ).execution_options(populate_existing=True)
+        )
+        .execution_options(populate_existing=True)
     )
 
 
@@ -171,10 +212,14 @@ def count_usage(
     *,
     since: datetime | None = None,
 ) -> int:
-    statement = select(func.count()).select_from(AIUsageReservation).where(
-        AIUsageReservation.organization_id == organization_id,
-        AIUsageReservation.metric == metric,
-        AIUsageReservation.status != "failed",
+    statement = (
+        select(func.count())
+        .select_from(AIUsageReservation)
+        .where(
+            AIUsageReservation.organization_id == organization_id,
+            AIUsageReservation.metric == metric,
+            AIUsageReservation.status != "failed",
+        )
     )
     if since is not None:
         statement = statement.where(AIUsageReservation.created_at >= since)
@@ -193,10 +238,14 @@ def count_usage_scoped(
         .where(tenant.predicate(Business, context))
         .scalar_subquery()
     )
-    statement = select(func.count()).select_from(AIUsageReservation).where(
-        AIUsageReservation.organization_id == organization_id,
-        AIUsageReservation.metric == metric,
-        AIUsageReservation.status != "failed",
+    statement = (
+        select(func.count())
+        .select_from(AIUsageReservation)
+        .where(
+            AIUsageReservation.organization_id == organization_id,
+            AIUsageReservation.metric == metric,
+            AIUsageReservation.status != "failed",
+        )
     )
     if since is not None:
         statement = statement.where(AIUsageReservation.created_at >= since)
@@ -226,14 +275,20 @@ def insert_usage_reservation(
 
 
 def usage_reservation(db: Session, reservation_id: str, *, lock: bool = False):
-    statement = select(AIUsageReservation).where(AIUsageReservation.id == reservation_id)
+    statement = select(AIUsageReservation).where(
+        AIUsageReservation.id == reservation_id
+    )
     if lock:
         statement = statement.with_for_update()
     return db.scalar(statement.execution_options(populate_existing=True))
 
 
 def update_usage_reservation(
-    db: Session, reservation_id: str, *, status: str, result_id: str | None,
+    db: Session,
+    reservation_id: str,
+    *,
+    status: str,
+    result_id: str | None,
 ):
     reservation = usage_reservation(db, reservation_id, lock=True)
     if reservation is None or reservation.status not in {"reserved", "succeeded"}:

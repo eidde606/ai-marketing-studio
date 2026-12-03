@@ -1,4 +1,5 @@
 """Freeze legacy service/repository edges until individually authorized migration."""
+
 import ast
 from collections import Counter
 from importlib.util import resolve_name
@@ -111,13 +112,23 @@ def legacy_calls():
         aliases = {}
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
-                base = resolve_name("." * node.level + (node.module or ""), package) if node.level else node.module
+                base = (
+                    resolve_name("." * node.level + (node.module or ""), package)
+                    if node.level
+                    else node.module
+                )
                 for alias in node.names:
                     aliases[alias.asname or alias.name] = f"{base}.{alias.name}"
             elif isinstance(node, ast.Import):
                 for alias in node.names:
-                    aliases[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else alias.name.split(".")[0]
-        for function in (n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))):
+                    aliases[alias.asname or alias.name.split(".")[0]] = (
+                        alias.name if alias.asname else alias.name.split(".")[0]
+                    )
+        for function in (
+            n
+            for n in tree.body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        ):
             for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
                 name = ast.unparse(call.func)
                 root, dot, suffix = name.partition(".")
@@ -149,7 +160,10 @@ def test_every_scoped_api_requires_explicit_context():
             if isinstance(node, ast.FunctionDef) and node.name.endswith("_scoped"):
                 args = node.args.args
                 assert [a.arg for a in args[:2]] == ["db", "context"], (path, node.name)
-                assert ast.unparse(args[1].annotation) == "TenantAccess", (path, node.name)
+                assert ast.unparse(args[1].annotation) == "TenantAccess", (
+                    path,
+                    node.name,
+                )
                 assert len(args) - len(node.args.defaults) >= 2, (path, node.name)
 
 
@@ -159,7 +173,9 @@ def test_services_cannot_import_persistence_helpers():
             if isinstance(node, ast.ImportFrom):
                 assert not (node.module or "").startswith("app.persistence"), path
             elif isinstance(node, ast.Import):
-                assert all(not a.name.startswith("app.persistence") for a in node.names), path
+                assert all(
+                    not a.name.startswith("app.persistence") for a in node.names
+                ), path
 
 
 def test_unscoped_draft_helpers_are_reserved_for_deferred_media():
@@ -172,8 +188,13 @@ def test_unscoped_draft_helpers_are_reserved_for_deferred_media():
             if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for call in (n for n in ast.walk(function) if isinstance(n, ast.Call)):
-                name = (call.func.attr if isinstance(call.func, ast.Attribute)
-                        else call.func.id if isinstance(call.func, ast.Name) else None)
+                name = (
+                    call.func.attr
+                    if isinstance(call.func, ast.Attribute)
+                    else call.func.id
+                    if isinstance(call.func, ast.Name)
+                    else None
+                )
                 if name in {"require_draft", "require_pending_draft"}:
                     actual.add((str(path.relative_to(APP_ROOT)), function.name, name))
     assert actual == allowed

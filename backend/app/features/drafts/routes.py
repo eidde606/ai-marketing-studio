@@ -1,4 +1,5 @@
 """Authenticated draft lifecycle endpoints."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -70,7 +71,9 @@ def list_drafts(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.list_drafts(business_id, include_deleted_published, db, principal=principal)
+        return service.list_drafts(
+            business_id, include_deleted_published, db, principal=principal
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
     except service.DraftError as exc:
@@ -99,7 +102,9 @@ def update_draft_destinations(
     principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
 ):
     try:
-        return service.update_draft_destinations(draft_id, request, db, principal=principal)
+        return service.update_draft_destinations(
+            draft_id, request, db, principal=principal
+        )
     except ApplicationError as exc:
         raise http_error(exc) from exc
     except service.DraftError as exc:

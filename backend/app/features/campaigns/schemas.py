@@ -2,6 +2,7 @@
 
 Response TypedDicts document the wire format without changing serialization.
 """
+
 from datetime import date, datetime
 from typing import Literal, TypedDict
 

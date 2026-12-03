@@ -29,7 +29,9 @@ elif _database_url.startswith("postgresql+psycopg2://"):
     )
 
 engine = create_engine(_database_url)
-SessionLocal = sessionmaker(bind=engine, class_=Session, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(
+    bind=engine, class_=Session, autoflush=False, autocommit=False
+)
 
 
 def get_db():

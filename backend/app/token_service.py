@@ -17,16 +17,12 @@ def encrypt_token(token: str) -> str:
     if not token:
         raise ValueError("Cannot encrypt an empty token")
 
-    return get_cipher().encrypt(
-        token.encode("utf-8")
-    ).decode("utf-8")
+    return get_cipher().encrypt(token.encode("utf-8")).decode("utf-8")
 
 
 def decrypt_token(encrypted_token: str) -> str:
     """Decrypt a stored token for authorized backend operations."""
     try:
-        return get_cipher().decrypt(
-            encrypted_token.encode("utf-8")
-        ).decode("utf-8")
+        return get_cipher().decrypt(encrypted_token.encode("utf-8")).decode("utf-8")
     except InvalidToken as exc:
         raise ValueError("Unable to decrypt access token") from exc

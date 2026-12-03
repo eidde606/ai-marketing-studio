@@ -1,4 +1,5 @@
 """Facebook analytics workflows and provider error handling."""
+
 import logging
 
 import httpx
@@ -23,24 +24,35 @@ def _published_facebook_post(
     reach: bool,
 ):
     context = access.require_draft_permission(
-        db, principal, draft_id, Permission.READ, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
+        include_deleted=True,
     )
     draft = repository.get_draft_scoped(
-        db, context, draft_id, include_deleted=True,
+        db,
+        context,
+        draft_id,
+        include_deleted=True,
     )
     if draft is None:
         raise ApplicationError(ErrorKind.NOT_FOUND, "Draft not found")
 
     if draft.facebook_publish_status != "published" or not draft.facebook_post_id:
-        detail = "Draft is not published" if reach else (
-            "Draft has not been published to Facebook"
+        detail = (
+            "Draft is not published"
+            if reach
+            else ("Draft has not been published to Facebook")
         )
         raise ApplicationError(ErrorKind.CONFLICT, detail)
 
     account = repository.get_connected_facebook_account_scoped(db, context)
     if account is None:
-        detail = "Facebook not connected" if reach else (
-            "Connect a Facebook Page to this business first"
+        detail = (
+            "Facebook not connected"
+            if reach
+            else ("Connect a Facebook Page to this business first")
         )
         raise ApplicationError(ErrorKind.CONFLICT, detail)
 
@@ -97,7 +109,11 @@ async def facebook_post_analytics(
         ) from exc
 
     access.require_draft_permission(
-        db, principal, draft_id, Permission.READ, include_deleted=True,
+        db,
+        principal,
+        draft_id,
+        Permission.READ,
+        include_deleted=True,
     )
 
     def metric_count(name: str) -> int | None:
@@ -137,7 +153,8 @@ async def facebook_post_analytics(
         "permalink_url": data.get("permalink_url"),
         "post_status": data.get("post_status", "available"),
         "authorization_status": data.get(
-            "authorization_status", "connected",
+            "authorization_status",
+            "connected",
         ),
         "metric_status": {
             "reactions": status_for("reactions", metric_count("reactions")),
@@ -163,7 +180,11 @@ async def facebook_post_reach(
     try:
         data = await get_post_reach(draft.facebook_post_id, access_token)
         access.require_draft_permission(
-            db, principal, draft_id, Permission.READ, include_deleted=True,
+            db,
+            principal,
+            draft_id,
+            Permission.READ,
+            include_deleted=True,
         )
 
         unique_media_viewers = next(

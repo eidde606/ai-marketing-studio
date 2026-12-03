@@ -1,4 +1,5 @@
 """Authenticated Facebook draft publication and verification endpoints."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,9 @@ async def publish_draft_to_facebook(
 ):
     try:
         return await publishing_service.publish_draft(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -35,7 +38,9 @@ async def verify_facebook_video(
 ):
     try:
         return await publishing_service.verify_video(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -57,7 +62,9 @@ def reset_facebook_publishing(
         )
     try:
         return publishing_service.reset_publication(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

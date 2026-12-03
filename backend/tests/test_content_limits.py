@@ -16,7 +16,6 @@ from app.features.content import generation_service
 from app.features.content.input_limits import (
     MAX_DYNAMIC_INPUT_BYTES,
     MAX_HISTORY_MESSAGES,
-    MAX_INPUT_TOKENS,
     MAX_OUTPUT_TOKENS,
     assert_provider_input_fits,
     dynamic_input_size_bytes,
@@ -27,7 +26,10 @@ from tests.tenancy_fixtures import grant_test_owner
 
 
 def _create_trial_business(
-    isolated_client, monkeypatch, *, subject="bounded-ai-customer",
+    isolated_client,
+    monkeypatch,
+    *,
+    subject="bounded-ai-customer",
 ):
     _, engine = isolated_client
     monkeypatch.setenv("TRIALS_ENABLED", "true")
@@ -68,31 +70,36 @@ def _profile(**overrides):
 
 
 def test_chat_uses_only_the_most_recent_history_and_keeps_saved_history(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _, principal, business_id = _create_trial_business(
-        isolated_client, monkeypatch,
+        isolated_client,
+        monkeypatch,
     )
     conversation_id = "long-conversation"
     with Session(engine) as db:
         db.add(Conversation(id=conversation_id, business_id=business_id))
         db.flush()
         created = datetime.now(timezone.utc) - timedelta(minutes=25)
-        db.add_all([
-            ConversationMessage(
-                conversation_id=conversation_id,
-                role="user" if index % 2 == 0 else "assistant",
-                content=f"history-{index}",
-                created_at=created + timedelta(minutes=index),
-            )
-            for index in range(25)
-        ])
+        db.add_all(
+            [
+                ConversationMessage(
+                    conversation_id=conversation_id,
+                    role="user" if index % 2 == 0 else "assistant",
+                    content=f"history-{index}",
+                    created_at=created + timedelta(minutes=index),
+                )
+                for index in range(25)
+            ]
+        )
         db.commit()
 
     provider = Mock(return_value="A useful reply")
     monkeypatch.setattr(
-        "app.features.content.adapters.chat_with_sofia", provider,
+        "app.features.content.adapters.chat_with_sofia",
+        provider,
     )
     response = client.post(
         f"/businesses/{business_id}/sofia/chat",
@@ -113,7 +120,8 @@ def test_chat_uses_only_the_most_recent_history_and_keeps_saved_history(
 
 
 def test_oversized_chat_context_is_rejected_before_quota_reservation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _, _, business_id = _create_trial_business(isolated_client, monkeypatch)
@@ -123,7 +131,8 @@ def test_oversized_chat_context_is_rejected_before_quota_reservation(
         db.commit()
     provider = Mock()
     monkeypatch.setattr(
-        "app.features.content.adapters.chat_with_sofia", provider,
+        "app.features.content.adapters.chat_with_sofia",
+        provider,
     )
 
     response = client.post(
@@ -137,16 +146,23 @@ def test_oversized_chat_context_is_rejected_before_quota_reservation(
     provider.assert_not_called()
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
         assert organization is not None
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 0
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 0
+        )
 
 
 def test_oversized_optional_content_profile_is_budgeted_for_generation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _, _, business_id = _create_trial_business(isolated_client, monkeypatch)
@@ -155,13 +171,15 @@ def test_oversized_optional_content_profile_is_budgeted_for_generation(
         business.description = "oversized strategy context " * 12000
         db.commit()
     plan = Mock(return_value="A concise strategy")
-    write = Mock(return_value={
-        "title": "A test draft",
-        "caption": "A test caption",
-        "platform": "Facebook",
-        "image_prompt": "A blue background",
-        "video_script": "A short script",
-    })
+    write = Mock(
+        return_value={
+            "title": "A test draft",
+            "caption": "A test caption",
+            "platform": "Facebook",
+            "image_prompt": "A blue background",
+            "video_script": "A short script",
+        }
+    )
     monkeypatch.setattr("app.features.content.adapters.plan_content", plan)
     monkeypatch.setattr("app.features.content.adapters.write_content", write)
 
@@ -176,12 +194,18 @@ def test_oversized_optional_content_profile_is_budgeted_for_generation(
     assert "description" not in plan.call_args.args[0]
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
         assert organization is not None
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 1
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 1
+        )
 
 
 def test_context_budget_keeps_instructions_and_newest_whole_drafts():
@@ -205,12 +229,17 @@ def test_context_budget_keeps_instructions_and_newest_whole_drafts():
     assert profile["name"] == "Business"
     assert "description" not in profile
     assert selected_posts
-    assert selected_posts == posts[:len(selected_posts)]
+    assert selected_posts == posts[: len(selected_posts)]
     assert len(selected_posts) < len(posts)
     assert campaign_context == instructions
-    assert dynamic_input_size_bytes(
-        profile, history_context, campaign_context,
-    ) <= MAX_DYNAMIC_INPUT_BYTES
+    assert (
+        dynamic_input_size_bytes(
+            profile,
+            history_context,
+            campaign_context,
+        )
+        <= MAX_DYNAMIC_INPUT_BYTES
+    )
 
 
 def test_context_budget_uses_utf8_bytes_and_preserves_unicode_instructions():
@@ -225,13 +254,19 @@ def test_context_budget_uses_utf8_bytes_and_preserves_unicode_instructions():
     assert profile["name"] == "Café 🌱"
     assert "description" not in profile
     assert campaign_context == instructions
-    assert dynamic_input_size_bytes(
-        profile, history_context, campaign_context,
-    ) <= MAX_DYNAMIC_INPUT_BYTES
+    assert (
+        dynamic_input_size_bytes(
+            profile,
+            history_context,
+            campaign_context,
+        )
+        <= MAX_DYNAMIC_INPUT_BYTES
+    )
 
 
 def test_short_conversation_generates_with_oversized_optional_profile_data(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _, _, business_id = _create_trial_business(isolated_client, monkeypatch)
@@ -241,21 +276,25 @@ def test_short_conversation_generates_with_oversized_optional_profile_data(
         business = db.get(Business, business_id)
         business.description = "Optional profile detail " * 400
         db.add(Conversation(id=conversation_id, business_id=business_id))
-        db.add(ConversationMessage(
-            conversation_id=conversation_id,
-            role="user",
-            content=instructions,
-        ))
+        db.add(
+            ConversationMessage(
+                conversation_id=conversation_id,
+                role="user",
+                content=instructions,
+            )
+        )
         db.commit()
 
     plan = Mock(return_value="A concise strategy")
-    write = Mock(return_value={
-        "title": "A test draft",
-        "caption": "A test caption",
-        "platform": "Facebook",
-        "image_prompt": "A blue background",
-        "video_script": "A short script",
-    })
+    write = Mock(
+        return_value={
+            "title": "A test draft",
+            "caption": "A test caption",
+            "platform": "Facebook",
+            "image_prompt": "A blue background",
+            "video_script": "A short script",
+        }
+    )
     monkeypatch.setattr("app.features.content.adapters.plan_content", plan)
     monkeypatch.setattr("app.features.content.adapters.write_content", write)
 
@@ -272,16 +311,23 @@ def test_short_conversation_generates_with_oversized_optional_profile_data(
     assert plan.call_args.args[2] == instructions
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 1
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 1
+        )
         assert db.scalar(select(func.count()).select_from(Draft)) == 1
 
 
 def test_oversized_essential_conversation_instructions_fail_before_quota_reservation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     _, _, business_id = _create_trial_business(isolated_client, monkeypatch)
@@ -289,15 +335,17 @@ def test_oversized_essential_conversation_instructions_fail_before_quota_reserva
     created = datetime.now(timezone.utc)
     with Session(engine) as db:
         db.add(Conversation(id=conversation_id, business_id=business_id))
-        db.add_all([
-            ConversationMessage(
-                conversation_id=conversation_id,
-                role="user",
-                content="Campaign instruction " * 120,
-                created_at=created + timedelta(seconds=index),
-            )
-            for index in range(2)
-        ])
+        db.add_all(
+            [
+                ConversationMessage(
+                    conversation_id=conversation_id,
+                    role="user",
+                    content="Campaign instruction " * 120,
+                    created_at=created + timedelta(seconds=index),
+                )
+                for index in range(2)
+            ]
+        )
         db.commit()
 
     plan = Mock()
@@ -317,11 +365,17 @@ def test_oversized_essential_conversation_instructions_fail_before_quota_reserva
     write.assert_not_called()
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 0
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 0
+        )
 
 
 def test_provider_calls_apply_input_and_output_caps(monkeypatch):
@@ -339,7 +393,9 @@ def test_provider_calls_apply_input_and_output_caps(monkeypatch):
         ),
     ]
     monkeypatch.setattr(
-        openai_provider, "client", SimpleNamespace(responses=responses),
+        openai_provider,
+        "client",
+        SimpleNamespace(responses=responses),
     )
     openai_provider.plan_content({"name": "Business"}, "[]", None)
     openai_provider.write_content({"name": "Business"}, "Strategy")

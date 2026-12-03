@@ -1,4 +1,5 @@
 """HTTP request schemas for Facebook Page connection."""
+
 from pydantic import BaseModel
 
 

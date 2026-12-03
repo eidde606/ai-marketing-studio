@@ -1,4 +1,5 @@
 """Verify explicit supported destinations without a silent Facebook fallback."""
+
 import json
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -17,8 +18,10 @@ from app.models import Business, Conversation, ConversationMessage, Draft
 
 def generated_content(platform):
     return {
-        "title": "Publicación de prueba", "caption": "Texto en español",
-        "platform": platform, "image_prompt": "Una imagen de prueba",
+        "title": "Publicación de prueba",
+        "caption": "Texto en español",
+        "platform": platform,
+        "image_prompt": "Una imagen de prueba",
         "video_script": "Un guion de prueba",
     }
 
@@ -36,7 +39,10 @@ def test_ai_instructions_identify_the_renamed_agents():
 @pytest.mark.parametrize("platform", ["Facebook", "TikTok", "Instagram"])
 @pytest.mark.parametrize("workflow", ["automatic", "conversation"])
 def test_ai_platform_maps_only_to_supported_destinations(
-    isolated_client, monkeypatch, platform, workflow,
+    isolated_client,
+    monkeypatch,
+    platform,
+    workflow,
 ):
     client, engine = isolated_client
     with Session(engine) as db:
@@ -47,41 +53,50 @@ def test_ai_platform_maps_only_to_supported_destinations(
         conversation = Conversation(business_id=business.id)
         db.add(conversation)
         db.flush()
-        db.add_all([
-            ConversationMessage(
-                conversation_id=conversation.id,
-                role="user",
-                content="Promociona en TikTok",
-            ),
-            Draft(
-                business_id=other_business.id,
-                title="Otro negocio",
-                caption="No compartir",
-                platform="Facebook",
-            ),
-        ])
+        db.add_all(
+            [
+                ConversationMessage(
+                    conversation_id=conversation.id,
+                    role="user",
+                    content="Promociona en TikTok",
+                ),
+                Draft(
+                    business_id=other_business.id,
+                    title="Otro negocio",
+                    caption="No compartir",
+                    platform="Facebook",
+                ),
+            ]
+        )
         principal = grant_test_owner(db, [business.id])
         grant_test_active_entitlement(
-            db, [business.id], owner_user_id=principal.user_id,
+            db,
+            [business.id],
+            owner_user_id=principal.user_id,
         )
         db.commit()
         business_id, conversation_id = business.id, conversation.id
 
     # Exercise the real Sebastián→Valeria orchestration with only the SDK calls mocked.
-    responses = Mock(side_effect=[
-        SimpleNamespace(output_text="Estrategia de prueba"),
-        SimpleNamespace(output_text=json.dumps(generated_content(platform))),
-    ])
+    responses = Mock(
+        side_effect=[
+            SimpleNamespace(output_text="Estrategia de prueba"),
+            SimpleNamespace(output_text=json.dumps(generated_content(platform))),
+        ]
+    )
     monkeypatch.setattr(openai_provider.client.responses, "create", responses)
     url = (
-        f"/businesses/{business_id}/generate-content" if workflow == "automatic" else
-        f"/businesses/{business_id}/sofia/conversations/{conversation_id}/generate-draft"
+        f"/businesses/{business_id}/generate-content"
+        if workflow == "automatic"
+        else f"/businesses/{business_id}/sofia/conversations/{conversation_id}/generate-draft"
     )
     response = client.post(url, json={"idempotency_key": "platform-generation"})
     assert response.status_code == (201 if workflow == "automatic" else 200)
     body = response.json()
     assert body["platform"] == platform
-    expected = {"Facebook": ["facebook"], "TikTok": ["tiktok"], "Instagram": []}[platform]
+    expected = {"Facebook": ["facebook"], "TikTok": ["tiktok"], "Instagram": []}[
+        platform
+    ]
     assert body["publish_destinations"] == expected
     assert body["status"] == "pending"
     assert body["source"] == "ai"
@@ -91,13 +106,21 @@ def test_ai_platform_maps_only_to_supported_destinations(
     strategy_call, content_call = responses.call_args_list
     assert "Eres Sebastián" in strategy_call.kwargs["instructions"]
     assert "Eres Valeria" in content_call.kwargs["instructions"]
-    assert strategy_call.kwargs["model"] == content_call.kwargs["model"] == "gpt-4.1-mini"
+    assert (
+        strategy_call.kwargs["model"] == content_call.kwargs["model"] == "gpt-4.1-mini"
+    )
     assert "Estrategia de prueba" in content_call.kwargs["input"]
     assert "Otro negocio" not in strategy_call.kwargs["input"]
     assert "No compartir" not in strategy_call.kwargs["input"]
-    assert ("Promociona en TikTok" in strategy_call.kwargs["input"]) is (workflow == "conversation")
+    assert ("Promociona en TikTok" in strategy_call.kwargs["input"]) is (
+        workflow == "conversation"
+    )
     schema = content_call.kwargs["text"]["format"]["schema"]
-    assert schema["properties"]["platform"]["enum"] == ["Instagram", "Facebook", "TikTok"]
+    assert schema["properties"]["platform"]["enum"] == [
+        "Instagram",
+        "Facebook",
+        "TikTok",
+    ]
     with Session(engine) as db:
         saved = db.get(Draft, body["id"])
         assert saved.platform == platform
@@ -108,14 +131,24 @@ def test_ai_platform_maps_only_to_supported_destinations(
         assert saved.video_script == body["video_script"] == "Un guion de prueba"
         assert saved.facebook_post_id is None
         assert saved.tiktok_publish_id is None
-        assert len(db.scalars(select(Draft).where(Draft.business_id == business_id)).all()) == 1
+        assert (
+            len(db.scalars(select(Draft).where(Draft.business_id == business_id)).all())
+            == 1
+        )
 
 
-@pytest.mark.parametrize("workflow,expected", [
-    ("automatic", ["tiktok"]), ("conversation", ["tiktok"]),
-])
+@pytest.mark.parametrize(
+    "workflow,expected",
+    [
+        ("automatic", ["tiktok"]),
+        ("conversation", ["tiktok"]),
+    ],
+)
 def test_lowercase_tiktok_is_consistent_across_generation_routes(
-    isolated_client, monkeypatch, workflow, expected,
+    isolated_client,
+    monkeypatch,
+    workflow,
+    expected,
 ):
     """Synthetic boundary case: lowercase is not in the current AI output enum."""
     client, engine = isolated_client
@@ -126,10 +159,16 @@ def test_lowercase_tiktok_is_consistent_across_generation_routes(
         conversation = Conversation(business_id=business.id)
         db.add(conversation)
         db.flush()
-        db.add(ConversationMessage(conversation_id=conversation.id, role="user", content="TikTok"))
+        db.add(
+            ConversationMessage(
+                conversation_id=conversation.id, role="user", content="TikTok"
+            )
+        )
         principal = grant_test_owner(db, [business.id])
         grant_test_active_entitlement(
-            db, [business.id], owner_user_id=principal.user_id,
+            db,
+            [business.id],
+            owner_user_id=principal.user_id,
         )
         db.commit()
         business_id, conversation_id = business.id, conversation.id
@@ -139,10 +178,13 @@ def test_lowercase_tiktok_is_consistent_across_generation_routes(
         generate,
     )
     url = (
-        f"/businesses/{business_id}/generate-content" if workflow == "automatic" else
-        f"/businesses/{business_id}/sofia/conversations/{conversation_id}/generate-draft"
+        f"/businesses/{business_id}/generate-content"
+        if workflow == "automatic"
+        else f"/businesses/{business_id}/sofia/conversations/{conversation_id}/generate-draft"
     )
-    response = client.post(url, json={"idempotency_key": "lowercase-platform-generation"})
+    response = client.post(
+        url, json={"idempotency_key": "lowercase-platform-generation"}
+    )
     assert response.status_code == (201 if workflow == "automatic" else 200)
     assert response.json()["platform"] == "tiktok"
     assert response.json()["publish_destinations"] == expected

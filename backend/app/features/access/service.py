@@ -24,12 +24,18 @@ def resolve_oauth_initiator(db: Session, user_id: str) -> AuthenticatedPrincipal
     if not supabase_url or not allowed_user_id or user_id != allowed_user_id:
         raise ApplicationError(ErrorKind.FORBIDDEN, "Application access denied")
     return resolve_principal(
-        db, Principal(f"{supabase_url}/auth/v1", user_id),
+        db,
+        Principal(f"{supabase_url}/auth/v1", user_id),
     )
 
 
 def require_permission(
-    db: Session, principal: Principal, business_id: str, permission: Permission, *, lock: bool = False,
+    db: Session,
+    principal: Principal,
+    business_id: str,
+    permission: Permission,
+    *,
+    lock: bool = False,
 ) -> TenantAccess:
     """Resolve a fresh business context for one service operation.
 
@@ -57,15 +63,27 @@ def require_permission(
     return TenantAccess(user_id, business_id, membership_id, role)
 
 
-def require_draft_permission(db: Session, principal: AuthenticatedPrincipal,
-                             draft_id: str, permission: Permission, *,
-                             lock: bool = False,
-                             include_deleted: bool = False) -> TenantAccess:
+def require_draft_permission(
+    db: Session,
+    principal: AuthenticatedPrincipal,
+    draft_id: str,
+    permission: Permission,
+    *,
+    lock: bool = False,
+    include_deleted: bool = False,
+) -> TenantAccess:
     business_id = repository.visible_draft_business(
-        db, principal, draft_id, include_deleted=include_deleted,
+        db,
+        principal,
+        draft_id,
+        include_deleted=include_deleted,
     )
     if business_id is None:
         raise ApplicationError(ErrorKind.NOT_FOUND, "Draft not found")
     return require_permission(
-        db, principal, business_id, permission, lock=lock,
+        db,
+        principal,
+        business_id,
+        permission,
+        lock=lock,
     )

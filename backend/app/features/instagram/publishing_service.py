@@ -121,7 +121,7 @@ def _public_https_url(value: str) -> bool:
         except ValueError:
             pass
         return True
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
 
 
@@ -269,7 +269,9 @@ def _provider_failure_detail(
         if error.category == "rate_limited":
             return "Instagram is rate limited. Wait and retry publication"
         if error.category == "credentials_expired":
-            return "Instagram authorization expired. Reconnect Instagram before retrying"
+            return (
+                "Instagram authorization expired. Reconnect Instagram before retrying"
+            )
         if error.category == "permission":
             return "Instagram publishing permission is missing. Reconnect Instagram"
     if status == "needs_review":
@@ -392,16 +394,18 @@ async def publish_image(
         Transactions(db).rollback()
         _save_claimed_status(db, context, draft_id, "failed")
         raise
-    except (httpx.HTTPError, publishing_provider.InstagramPublishingProviderError) as exc:
+    except (
+        httpx.HTTPError,
+        publishing_provider.InstagramPublishingProviderError,
+    ) as exc:
         Transactions(db).rollback()
         failure_status = _provider_failure_status(
             exc,
             publication_requested=publication_requested,
         )
-        if (
-            isinstance(exc, publishing_provider.InstagramPublishingProviderError)
-            and exc.category in {"credentials_expired", "permission"}
-        ):
+        if isinstance(
+            exc, publishing_provider.InstagramPublishingProviderError
+        ) and exc.category in {"credentials_expired", "permission"}:
             _mark_connection_unusable(db, context, exc.category)
         _save_claimed_status(db, context, draft_id, failure_status)
         logger.warning(
@@ -423,9 +427,7 @@ async def publish_image(
         ) from None
     except Exception as exc:
         Transactions(db).rollback()
-        failure_status = (
-            "needs_review" if publication_requested else "failed"
-        )
+        failure_status = "needs_review" if publication_requested else "failed"
         _save_claimed_status(db, context, draft_id, failure_status)
         logger.warning(
             "Instagram publication failed (status=%s, error_type=%s)",
@@ -452,7 +454,10 @@ async def publish_image(
         permalink = _instagram_permalink(
             await publishing_provider.get_media_permalink(media_id, access_token),
         )
-    except (httpx.HTTPError, publishing_provider.InstagramPublishingProviderError) as exc:
+    except (
+        httpx.HTTPError,
+        publishing_provider.InstagramPublishingProviderError,
+    ) as exc:
         logger.warning(
             "Instagram permalink lookup failed (error_type=%s)",
             type(exc).__name__,

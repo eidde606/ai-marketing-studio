@@ -1,4 +1,5 @@
 """Facebook OAuth and Page lookup API adapter."""
+
 import os
 from urllib.parse import urlencode, urlsplit
 

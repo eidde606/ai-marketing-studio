@@ -1,4 +1,5 @@
 """Approval freezes current content and rejects unresolved media operations."""
+
 import pytest
 from sqlalchemy.orm import Session
 from app.models import Business, Draft, ImageRevision
@@ -12,15 +13,29 @@ def pending(isolated_client):
         db.add(Business(id="a", name="A"))
         db.flush()
         grant_test_owner(db, ["a"])
-        db.add(Draft(id="draft", business_id="a", title="Original", caption="Caption", platform="facebook"))
+        db.add(
+            Draft(
+                id="draft",
+                business_id="a",
+                title="Original",
+                caption="Caption",
+                platform="facebook",
+            )
+        )
         db.commit()
     return client, engine
 
 
-@pytest.mark.parametrize("field,state", [
-    ("image_status", "generating"), ("image_status", "needs_review"),
-    ("video_status", "generating"), ("video_status", "uploading"), ("video_status", "needs_review"),
-])
+@pytest.mark.parametrize(
+    "field,state",
+    [
+        ("image_status", "generating"),
+        ("image_status", "needs_review"),
+        ("video_status", "generating"),
+        ("video_status", "uploading"),
+        ("video_status", "needs_review"),
+    ],
+)
 def test_unresolved_media_blocks_approval(pending, field, state):
     client, engine = pending
     with Session(engine) as db:
@@ -34,7 +49,14 @@ def test_unresolved_media_blocks_approval(pending, field, state):
 def test_active_revision_blocks_approval(pending):
     client, engine = pending
     with Session(engine) as db:
-        db.add(ImageRevision(draft_id="draft", original_image_path="original", instructions="Edit", status="generating"))
+        db.add(
+            ImageRevision(
+                draft_id="draft",
+                original_image_path="original",
+                instructions="Edit",
+                status="generating",
+            )
+        )
         db.commit()
     assert client.patch("/drafts/draft/approve").status_code == 409
 
@@ -42,8 +64,18 @@ def test_active_revision_blocks_approval(pending):
 def test_approved_content_and_destinations_are_immutable(pending):
     client, engine = pending
     assert client.patch("/drafts/draft/approve").status_code == 200
-    assert client.patch("/drafts/draft", json={"title": "Changed", "caption": "Changed"}).status_code == 409
-    assert client.patch("/drafts/draft/destinations", json={"destinations": ["tiktok"]}).status_code == 409
+    assert (
+        client.patch(
+            "/drafts/draft", json={"title": "Changed", "caption": "Changed"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.patch(
+            "/drafts/draft/destinations", json={"destinations": ["tiktok"]}
+        ).status_code
+        == 409
+    )
     with Session(engine) as db:
         draft = db.get(Draft, "draft")
         assert draft.title == "Original"
@@ -63,9 +95,19 @@ def test_invalid_persisted_destinations_cannot_be_approved(pending, destinations
 
 def test_manual_content_rejects_unsupported_platform_and_client_approval(pending):
     client, _ = pending
-    payload = {"business_id": "a", "title": "Title", "caption": "Caption", "platform": "unknown"}
+    payload = {
+        "business_id": "a",
+        "title": "Title",
+        "caption": "Caption",
+        "platform": "unknown",
+    }
     assert client.post("/drafts", json=payload).status_code == 400
-    assert client.post("/drafts", json={**payload, "platform": "Facebook", "status": "approved"}).status_code == 422
+    assert (
+        client.post(
+            "/drafts", json={**payload, "platform": "Facebook", "status": "approved"}
+        ).status_code
+        == 422
+    )
 
 
 def test_manual_approval_needs_no_social_connection_and_does_not_publish(pending):

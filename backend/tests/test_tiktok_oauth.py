@@ -9,9 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_authenticated_principal, verify_token
-from app.database import get_db
 from app.main import app
-from app.models import Business, BusinessMembership, SocialAccount, TikTokOAuthState
+from app.models import BusinessMembership, SocialAccount, TikTokOAuthState
 from tests.tenancy_fixtures import grant_test_owner
 
 
@@ -65,7 +64,9 @@ def test_tiktok_oauth_start_persists_hashed_state(isolated_client, monkeypatch):
         )
         assert saved.business_id == business_id
         assert saved.user_id == "test-authorized-user"
-        assert saved.expires_at.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc)
+        assert saved.expires_at.replace(tzinfo=timezone.utc) > datetime.now(
+            timezone.utc
+        )
 
 
 def test_tiktok_oauth_start_requires_business_and_authentication(isolated_client):
@@ -137,15 +138,19 @@ def test_tiktok_callback_connects_or_reconnects_account(
             )
             db.commit()
 
-    exchange = AsyncMock(return_value={
-        "access_token": "new-access",
-        "refresh_token": "new-refresh",
-        "expires_in": 3600,
-    })
-    profile = AsyncMock(return_value={
-        "open_id": "open-id",
-        "display_name": "Hola Compra Vibes",
-    })
+    exchange = AsyncMock(
+        return_value={
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+        }
+    )
+    profile = AsyncMock(
+        return_value={
+            "open_id": "open-id",
+            "display_name": "Hola Compra Vibes",
+        }
+    )
     monkeypatch.setattr(
         "app.features.tiktok.provider.exchange_code_for_token",
         exchange,
@@ -190,7 +195,9 @@ def test_tiktok_callback_connects_or_reconnects_account(
         assert account.encrypted_refresh_token == "encrypted:new-refresh"
         assert account.connection_status == "connected"
         assert account.token_expires_at is not None
-        assert db.get(TikTokOAuthState, hashlib.sha256(state.encode()).hexdigest()) is None
+        assert (
+            db.get(TikTokOAuthState, hashlib.sha256(state.encode()).hexdigest()) is None
+        )
 
 
 def test_tiktok_callback_maps_provider_failure_and_consumes_state(
@@ -218,10 +225,13 @@ def test_tiktok_callback_maps_provider_failure_and_consumes_state(
     )
     exchange.assert_awaited_once_with("authorization-code")
     with Session(engine) as db:
-        assert db.get(
-            TikTokOAuthState,
-            hashlib.sha256(state.encode()).hexdigest(),
-        ) is None
+        assert (
+            db.get(
+                TikTokOAuthState,
+                hashlib.sha256(state.encode()).hexdigest(),
+            )
+            is None
+        )
         assert db.scalars(select(SocialAccount)).all() == []
 
 
@@ -234,17 +244,23 @@ def test_tiktok_member_cannot_list_or_start_connection(isolated_client, monkeypa
         login_url,
     )
     with Session(engine) as db:
-        membership = db.query(BusinessMembership).filter_by(
-            business_id=business_id,
-        ).one()
+        membership = (
+            db.query(BusinessMembership)
+            .filter_by(
+                business_id=business_id,
+            )
+            .one()
+        )
         membership.role = "member"
         db.commit()
 
     start = client.get(
-        "/api/integrations/tiktok/start", params={"business_id": business_id},
+        "/api/integrations/tiktok/start",
+        params={"business_id": business_id},
     )
     listing = client.get(
-        "/api/integrations/tiktok/accounts", params={"business_id": business_id},
+        "/api/integrations/tiktok/accounts",
+        params={"business_id": business_id},
     )
 
     assert start.status_code == listing.status_code == 403
@@ -255,7 +271,8 @@ def test_tiktok_member_cannot_list_or_start_connection(isolated_client, monkeypa
 
 
 def test_tiktok_callback_rechecks_membership_after_provider_exchange(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from app.errors import ApplicationError, ErrorKind
     from app.features.tiktok import service
@@ -263,15 +280,22 @@ def test_tiktok_callback_rechecks_membership_after_provider_exchange(
     client, engine = isolated_client
     business_id = create_business(client)
     state = create_oauth_state(engine, business_id)
-    exchange = AsyncMock(return_value={
-        "access_token": "new-access",
-        "refresh_token": "new-refresh",
-        "expires_in": 3600,
-    })
-    profile = AsyncMock(return_value={
-        "open_id": "account-id", "display_name": "Account",
-    })
-    monkeypatch.setattr("app.features.tiktok.provider.exchange_code_for_token", exchange)
+    exchange = AsyncMock(
+        return_value={
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+        }
+    )
+    profile = AsyncMock(
+        return_value={
+            "open_id": "account-id",
+            "display_name": "Account",
+        }
+    )
+    monkeypatch.setattr(
+        "app.features.tiktok.provider.exchange_code_for_token", exchange
+    )
     monkeypatch.setattr("app.features.tiktok.provider.get_tiktok_user", profile)
 
     original = service.access.require_permission
@@ -298,7 +322,9 @@ def test_tiktok_callback_rechecks_membership_after_provider_exchange(
     exchange.assert_awaited_once()
     profile.assert_awaited_once()
     with Session(engine) as db:
-        assert db.get(TikTokOAuthState, hashlib.sha256(state.encode()).hexdigest()) is None
+        assert (
+            db.get(TikTokOAuthState, hashlib.sha256(state.encode()).hexdigest()) is None
+        )
         assert db.scalars(select(SocialAccount)).all() == []
 
 
@@ -312,24 +338,26 @@ def test_tiktok_account_listing_is_business_scoped_and_hides_tokens(
         json={"name": "Other TikTok business"},
     ).json()["id"]
     with Session(engine) as db:
-        db.add_all([
-            SocialAccount(
-                business_id=business_a,
-                platform="tiktok",
-                platform_account_id="account-a",
-                account_name="Account A",
-                encrypted_access_token="secret-a",
-                encrypted_refresh_token="refresh-a",
-            ),
-            SocialAccount(
-                business_id=business_b,
-                platform="tiktok",
-                platform_account_id="account-b",
-                account_name="Account B",
-                encrypted_access_token="secret-b",
-                encrypted_refresh_token="refresh-b",
-            ),
-        ])
+        db.add_all(
+            [
+                SocialAccount(
+                    business_id=business_a,
+                    platform="tiktok",
+                    platform_account_id="account-a",
+                    account_name="Account A",
+                    encrypted_access_token="secret-a",
+                    encrypted_refresh_token="refresh-a",
+                ),
+                SocialAccount(
+                    business_id=business_b,
+                    platform="tiktok",
+                    platform_account_id="account-b",
+                    account_name="Account B",
+                    encrypted_access_token="secret-b",
+                    encrypted_refresh_token="refresh-b",
+                ),
+            ]
+        )
         db.commit()
 
     response = client.get(

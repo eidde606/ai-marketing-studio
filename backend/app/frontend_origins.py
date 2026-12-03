@@ -45,12 +45,9 @@ def resolve_frontend_origin(origin: str | None, frontend_url: str) -> str:
         raise ValueError("Frontend origin is not allowed")
 
     requested_origin = f"{requested.scheme}://{requested.netloc}"
-    if (
-        origin != requested_origin
-        or (
-            requested_origin != configured_origin
-            and requested_origin not in ALLOWED_FRONTEND_ORIGINS
-        )
+    if origin != requested_origin or (
+        requested_origin != configured_origin
+        and requested_origin not in ALLOWED_FRONTEND_ORIGINS
     ):
         raise ValueError("Frontend origin is not allowed")
     return requested_origin

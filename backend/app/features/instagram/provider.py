@@ -35,22 +35,28 @@ def build_login_url(state: str) -> str:
     if not app_id or not config_id or not redirect_uri:
         raise RuntimeError("Instagram OAuth is not configured")
 
-    return f"{LOGIN_URL}?{urlencode({
-        'client_id': app_id,
-        'redirect_uri': redirect_uri,
-        'state': state,
-        'response_type': 'code',
-        'config_id': config_id,
-    })}"
+    return f"{LOGIN_URL}?{
+        urlencode(
+            {
+                'client_id': app_id,
+                'redirect_uri': redirect_uri,
+                'state': state,
+                'response_type': 'code',
+                'config_id': config_id,
+            }
+        )
+    }"
 
 
 def _raise_meta_error(response: httpx.Response) -> None:
     if response.is_error:
         try:
             code = response.json().get("error", {}).get("code")
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             code = None
-        raise MetaAPIError(response.status_code, code if isinstance(code, int) else None)
+        raise MetaAPIError(
+            response.status_code, code if isinstance(code, int) else None
+        )
 
 
 async def get_token_expiration(access_token: str) -> int | None:
@@ -189,8 +195,8 @@ async def get_granted_permissions(access_token: str) -> set[str]:
         item["permission"]
         for item in data
         if isinstance(item, dict)
-           and item.get("status") == "granted"
-           and isinstance(item.get("permission"), str)
+        and item.get("status") == "granted"
+        and isinstance(item.get("permission"), str)
     }
 
 
@@ -222,8 +228,8 @@ async def get_managed_pages(access_token: str) -> list[dict]:
 
 
 async def get_page_instagram_account(
-        access_token: str,
-        page_id: str,
+    access_token: str,
+    page_id: str,
 ) -> dict:
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.get(

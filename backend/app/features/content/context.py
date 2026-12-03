@@ -1,4 +1,5 @@
 """Immutable AI inputs and attribution contracts; no ORM, HTTP, or SDK dependencies."""
+
 from dataclasses import dataclass
 from decimal import Decimal
 

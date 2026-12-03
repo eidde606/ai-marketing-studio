@@ -45,10 +45,16 @@ def _trial_limits(**overrides):
 
 
 def _create_trial_business(
-    engine, monkeypatch, *, subject="customer-account", **limit_overrides,
+    engine,
+    monkeypatch,
+    *,
+    subject="customer-account",
+    **limit_overrides,
 ):
     monkeypatch.setenv("TRIALS_ENABLED", "true")
-    monkeypatch.setenv("TRIAL_LIMITS_JSON", json.dumps(_trial_limits(**limit_overrides)))
+    monkeypatch.setenv(
+        "TRIAL_LIMITS_JSON", json.dumps(_trial_limits(**limit_overrides))
+    )
     with Session(engine) as db:
         principal = grant_test_owner(db, subject=subject)
         db.commit()
@@ -84,7 +90,8 @@ def test_legacy_limit_configuration_inherits_the_additive_edian_allowance(
 
 
 def test_ai_permissions_reservations_and_routes_fail_closed_without_entitlement(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_business_without_entitlement(engine)
@@ -97,9 +104,15 @@ def test_ai_permissions_reservations_and_routes_fail_closed_without_entitlement(
     )
 
     with Session(engine) as db:
-        assert require_permission(
-            db, principal, business_id, Permission.READ,
-        ).business_id == business_id
+        assert (
+            require_permission(
+                db,
+                principal,
+                business_id,
+                Permission.READ,
+            ).business_id
+            == business_id
+        )
         for permission in (
             Permission.USE_SOFIA,
             Permission.USE_LEO,
@@ -142,14 +155,16 @@ def test_ai_permissions_reservations_and_routes_fail_closed_without_entitlement(
 
 
 def test_active_subscription_allows_ai_permission_and_usage_reservation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
     now = datetime.now(timezone.utc)
     with Session(engine) as db:
         entitlement = entitlement_repository.entitlement_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
         entitlement.status = "active"
         entitlement.current_period_start = now - timedelta(days=1)
@@ -158,9 +173,15 @@ def test_active_subscription_allows_ai_permission_and_usage_reservation(
         db.commit()
 
     with Session(engine) as db:
-        assert require_permission(
-            db, principal, business_id, Permission.USE_SOFIA,
-        ).business_id == business_id
+        assert (
+            require_permission(
+                db,
+                principal,
+                business_id,
+                Permission.USE_SOFIA,
+            ).business_id
+            == business_id
+        )
         reservation, replay = entitlement_service.reserve_usage(
             db,
             principal,
@@ -172,7 +193,9 @@ def test_active_subscription_allows_ai_permission_and_usage_reservation(
         assert replay is False
         db.commit()
         entitlement_service.finish_usage(
-            db, reservation.id, succeeded=True,
+            db,
+            reservation.id,
+            succeeded=True,
         )
         with pytest.raises(ApplicationError) as exhausted:
             entitlement_service.reserve_usage(
@@ -185,15 +208,21 @@ def test_active_subscription_allows_ai_permission_and_usage_reservation(
         assert exhausted.value.kind is ErrorKind.LIMIT_EXCEEDED
 
 
-def test_trial_starts_on_first_workspace_and_prevents_another_business(isolated_client, monkeypatch):
+def test_trial_starts_on_first_workspace_and_prevents_another_business(
+    isolated_client, monkeypatch
+):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
     with Session(engine) as db:
         business = db.get(Business, business_id)
         organization = db.get(CustomerOrganization, business.customer_organization_id)
-        entitlement = entitlement_repository.entitlement_for_organization(db, organization.id)
+        entitlement = entitlement_repository.entitlement_for_organization(
+            db, organization.id
+        )
         assert entitlement.status == "trialing"
-        assert entitlement.trial_expires_at - entitlement.trial_started_at == timedelta(days=14)
+        assert entitlement.trial_expires_at - entitlement.trial_started_at == timedelta(
+            days=14
+        )
         assert entitlement.limits == _trial_limits()
         with pytest.raises(ApplicationError) as second_workspace:
             business_service.create_business(
@@ -209,7 +238,8 @@ def test_trial_starts_on_first_workspace_and_prevents_another_business(isolated_
 
 
 def test_customer_onboarding_activates_one_trial_and_is_idempotent(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     _, engine = isolated_client
     monkeypatch.setenv("TRIALS_ENABLED", "true")
@@ -232,10 +262,13 @@ def test_customer_onboarding_activates_one_trial_and_is_idempotent(
         assert second.id == first.id
         organization = db.get(CustomerOrganization, first.customer_organization_id)
         entitlement = entitlement_repository.entitlement_for_organization(
-            db, organization.id,
+            db,
+            organization.id,
         )
         assert entitlement.status == "trialing"
-        assert entitlement.trial_expires_at - entitlement.trial_started_at == timedelta(days=14)
+        assert entitlement.trial_expires_at - entitlement.trial_started_at == timedelta(
+            days=14
+        )
         assert db.scalar(select(func.count()).select_from(CustomerEntitlement)) == 1
         progress = db.get(OnboardingProgress, principal.user_id)
         assert progress.completed_at is not None
@@ -244,7 +277,9 @@ def test_customer_onboarding_activates_one_trial_and_is_idempotent(
         assert progress.data["interface_language"] == "es"
 
 
-def test_expired_trial_preserves_reads_and_business_settings_but_blocks_mutations(isolated_client, monkeypatch):
+def test_expired_trial_preserves_reads_and_business_settings_but_blocks_mutations(
+    isolated_client, monkeypatch
+):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
     with Session(engine) as db:
@@ -253,15 +288,33 @@ def test_expired_trial_preserves_reads_and_business_settings_but_blocks_mutation
         entitlement.trial_started_at = expired_at - timedelta(days=14)
         entitlement.trial_expires_at = expired_at
         db.commit()
-        assert require_permission(db, principal, business_id, Permission.READ).business_id == business_id
-        assert require_permission(db, principal, business_id, Permission.EDIT_BUSINESS).business_id == business_id
-        assert require_permission(
-            db, principal, business_id, Permission.PUBLISH,
-        ).business_id == business_id
+        assert (
+            require_permission(db, principal, business_id, Permission.READ).business_id
+            == business_id
+        )
+        assert (
+            require_permission(
+                db, principal, business_id, Permission.EDIT_BUSINESS
+            ).business_id
+            == business_id
+        )
+        assert (
+            require_permission(
+                db,
+                principal,
+                business_id,
+                Permission.PUBLISH,
+            ).business_id
+            == business_id
+        )
         with pytest.raises(ApplicationError) as publish_blocked:
             entitlement_service.assert_publishing_allowed(db, business_id)
         assert publish_blocked.value.kind is ErrorKind.LIMIT_EXCEEDED
-        for permission in (Permission.USE_SOFIA, Permission.USE_LEO, Permission.MANAGE_CAMPAIGNS):
+        for permission in (
+            Permission.USE_SOFIA,
+            Permission.USE_LEO,
+            Permission.MANAGE_CAMPAIGNS,
+        ):
             with pytest.raises(ApplicationError) as blocked:
                 require_permission(db, principal, business_id, permission)
             assert blocked.value.kind is ErrorKind.LIMIT_EXCEEDED
@@ -278,13 +331,16 @@ def test_expired_trial_preserves_reads_and_business_settings_but_blocks_mutation
 
 @pytest.mark.parametrize("status", ["canceled", "past_due", "expired"])
 def test_inactive_entitlements_cannot_reserve_ai_usage(
-    isolated_client, monkeypatch, status,
+    isolated_client,
+    monkeypatch,
+    status,
 ):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
     with Session(engine) as db:
         entitlement = entitlement_repository.entitlement_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
         entitlement.status = status
         entitlement.current_period_end = None
@@ -301,7 +357,8 @@ def test_inactive_entitlements_cannot_reserve_ai_usage(
 
 
 def test_failed_usage_reservation_never_calls_ai_provider(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -319,14 +376,20 @@ def test_failed_usage_reservation_never_calls_ai_provider(
     monkeypatch.setattr(
         entitlement_service,
         "reserve_usage",
-        Mock(side_effect=ApplicationError(
-            ErrorKind.LIMIT_EXCEEDED, "Usage reservation unavailable",
-        )),
+        Mock(
+            side_effect=ApplicationError(
+                ErrorKind.LIMIT_EXCEEDED,
+                "Usage reservation unavailable",
+            )
+        ),
     )
 
     chat_response = client.post(
         f"/businesses/{business_id}/sofia/chat",
-        json={"message": "Plan a campaign", "idempotency_key": "failed-reservation-chat"},
+        json={
+            "message": "Plan a campaign",
+            "idempotency_key": "failed-reservation-chat",
+        },
     )
     generation_response = client.post(
         f"/businesses/{business_id}/generate-content",
@@ -343,11 +406,14 @@ def test_failed_usage_reservation_never_calls_ai_provider(
 
 
 def test_exhausted_chat_quota_blocks_direct_api_before_provider_call(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, sofia_requests=0,
+        engine,
+        monkeypatch,
+        sofia_requests=0,
     )
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -375,7 +441,10 @@ def test_exhausted_chat_quota_blocks_direct_api_before_provider_call(
     ids=["missing", "empty", "whitespace", "too-long"],
 )
 def test_missing_or_invalid_idempotency_key_denied_before_provider_call(
-    isolated_client, monkeypatch, workflow, key,
+    isolated_client,
+    monkeypatch,
+    workflow,
+    key,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -410,7 +479,8 @@ def test_missing_or_invalid_idempotency_key_denied_before_provider_call(
 
 
 def test_repeated_chat_request_with_same_key_reuses_billable_operation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -432,22 +502,31 @@ def test_repeated_chat_request_with_same_key_reuses_billable_operation(
     assert first.json() == retry.json()
     provider.assert_called_once()
     with Session(engine) as db:
-        reservations = db.scalars(select(AIUsageReservation).where(
-            AIUsageReservation.business_id == business_id,
-            AIUsageReservation.metric == "sofia_request",
-        )).all()
+        reservations = db.scalars(
+            select(AIUsageReservation).where(
+                AIUsageReservation.business_id == business_id,
+                AIUsageReservation.metric == "sofia_request",
+            )
+        ).all()
         assert len(reservations) == 1
         assert reservations[0].status == "succeeded"
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 1
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 1
+        )
 
 
 def test_repeated_generation_request_with_same_key_reuses_billable_operation(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -455,13 +534,15 @@ def test_repeated_generation_request_with_same_key_reuses_billable_operation(
     from app.main import app
 
     app.dependency_overrides[get_authenticated_principal] = lambda: principal
-    provider = Mock(return_value={
-        "title": "A test draft",
-        "caption": "A test caption",
-        "platform": "Facebook",
-        "image_prompt": "A test image prompt",
-        "video_script": "A test video script",
-    })
+    provider = Mock(
+        return_value={
+            "title": "A test draft",
+            "caption": "A test caption",
+            "platform": "Facebook",
+            "image_prompt": "A test image prompt",
+            "video_script": "A test video script",
+        }
+    )
     monkeypatch.setattr(
         "app.features.content.generation_service.generate_marketing_content",
         provider,
@@ -469,45 +550,75 @@ def test_repeated_generation_request_with_same_key_reuses_billable_operation(
     request = {"idempotency_key": "same-billable-generation"}
 
     first = client.post(
-        f"/businesses/{business_id}/generate-content", json=request,
+        f"/businesses/{business_id}/generate-content",
+        json=request,
     )
     retry = client.post(
-        f"/businesses/{business_id}/generate-content", json=request,
+        f"/businesses/{business_id}/generate-content",
+        json=request,
     )
 
     assert first.status_code == retry.status_code == 201
     assert first.json()["id"] == retry.json()["id"]
     provider.assert_called_once()
     with Session(engine) as db:
-        reservations = db.scalars(select(AIUsageReservation).where(
-            AIUsageReservation.business_id == business_id,
-        )).all()
+        reservations = db.scalars(
+            select(AIUsageReservation).where(
+                AIUsageReservation.business_id == business_id,
+            )
+        ).all()
         assert {reservation.metric for reservation in reservations} == {
             "leo_generation",
         }
         assert {reservation.status for reservation in reservations} == {"succeeded"}
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 0
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 1
-        assert db.scalar(select(func.count()).select_from(Draft).where(
-            Draft.business_id == business_id,
-        )) == 1
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 0
+        )
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 1
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(Draft)
+                .where(
+                    Draft.business_id == business_id,
+                )
+            )
+            == 1
+        )
 
 
-def test_usage_is_idempotent_concurrency_safe_and_conservatively_accounted(isolated_client, monkeypatch):
+def test_usage_is_idempotent_concurrency_safe_and_conservatively_accounted(
+    isolated_client, monkeypatch
+):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, leo_generations=1, sofia_requests=2,
+        engine,
+        monkeypatch,
+        leo_generations=1,
+        sofia_requests=2,
     )
     with Session(engine) as db:
         first, replay = entitlement_service.reserve_usage(
-            db, principal, business_id=business_id, metric="leo_generation",
+            db,
+            principal,
+            business_id=business_id,
+            metric="leo_generation",
             idempotency_key="same-generation",
         )
         assert replay is False
@@ -515,47 +626,73 @@ def test_usage_is_idempotent_concurrency_safe_and_conservatively_accounted(isola
         db.commit()
     with Session(engine) as db:
         duplicate, replay = entitlement_service.reserve_usage(
-            db, principal, business_id=business_id, metric="leo_generation",
+            db,
+            principal,
+            business_id=business_id,
+            metric="leo_generation",
             idempotency_key="same-generation",
         )
         assert replay is True
         assert duplicate.id == first_id
         db.commit()
-        entitlement_service.finish_usage(db, first_id, succeeded=True, result_id="draft-id")
+        entitlement_service.finish_usage(
+            db, first_id, succeeded=True, result_id="draft-id"
+        )
         with pytest.raises(ApplicationError) as exhausted:
             entitlement_service.reserve_usage(
-                db, principal, business_id=business_id, metric="leo_generation",
+                db,
+                principal,
+                business_id=business_id,
+                metric="leo_generation",
                 idempotency_key="new-generation",
             )
         assert exhausted.value.kind is ErrorKind.LIMIT_EXCEEDED
 
         released, replay = entitlement_service.reserve_usage(
-            db, principal, business_id=business_id, metric="sofia_request",
+            db,
+            principal,
+            business_id=business_id,
+            metric="sofia_request",
             idempotency_key="not-sent",
         )
         assert not replay
         db.commit()
         entitlement_service.release_usage_before_provider_call(db, released.id)
-        assert entitlement_repository.count_usage(
-            db, entitlement_repository.organization_for_business(db, business_id).id,
-            "sofia_request",
-        ) == 0
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                entitlement_repository.organization_for_business(db, business_id).id,
+                "sofia_request",
+            )
+            == 0
+        )
 
         uncertain, _ = entitlement_service.reserve_usage(
-            db, principal, business_id=business_id, metric="sofia_request",
+            db,
+            principal,
+            business_id=business_id,
+            metric="sofia_request",
             idempotency_key="provider-outcome-unknown",
         )
         db.commit()
         entitlement_service.finish_usage(db, uncertain.id, succeeded=False)
-        assert entitlement_repository.usage_reservation(db, uncertain.id).status == "uncertain"
-        assert entitlement_repository.count_usage(
-            db, entitlement_repository.organization_for_business(db, business_id).id,
-            "sofia_request",
-        ) == 1
+        assert (
+            entitlement_repository.usage_reservation(db, uncertain.id).status
+            == "uncertain"
+        )
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                entitlement_repository.organization_for_business(db, business_id).id,
+                "sofia_request",
+            )
+            == 1
+        )
 
 
 def test_trial_allows_exactly_five_organization_scoped_sofia_requests(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -583,11 +720,15 @@ def test_trial_allows_exactly_five_organization_scoped_sofia_requests(
 
 
 def test_provider_authentication_failure_refunds_once_and_success_counts(
-    isolated_client, monkeypatch, caplog,
+    isolated_client,
+    monkeypatch,
+    caplog,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, subject="sofia-provider-auth-customer",
+        engine,
+        monkeypatch,
+        subject="sofia-provider-auth-customer",
     )
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -614,18 +755,26 @@ def test_provider_authentication_failure_refunds_once_and_success_counts(
     assert "sensitive provider response" not in failed.text
     assert "sensitive provider response" not in caplog.text
     with Session(engine) as db:
-        reservation = db.scalar(select(AIUsageReservation).where(
-            AIUsageReservation.business_id == business_id,
-            AIUsageReservation.metric == "sofia_request",
-        ))
+        reservation = db.scalar(
+            select(AIUsageReservation).where(
+                AIUsageReservation.business_id == business_id,
+                AIUsageReservation.metric == "sofia_request",
+            )
+        )
         assert reservation is not None
         assert reservation.status == "failed"
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 0
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 0
+        )
 
     replay = client.post(
         f"/businesses/{business_id}/sofia/chat",
@@ -643,19 +792,28 @@ def test_provider_authentication_failure_refunds_once_and_success_counts(
     assert succeeded.status_code == 200
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 1
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 1
+        )
 
 
 def test_provider_authentication_failure_releases_both_content_reservations(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, subject="content-provider-auth-customer",
+        engine,
+        monkeypatch,
+        subject="content-provider-auth-customer",
     )
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -663,14 +821,16 @@ def test_provider_authentication_failure_releases_both_content_reservations(
     app.dependency_overrides[get_authenticated_principal] = lambda: principal
     monkeypatch.setattr(
         "app.features.content.generation_service.generate_marketing_content",
-        Mock(side_effect=AuthenticationError(
-            "provider authentication failed",
-            response=Response(
-                401,
-                request=Request("POST", "https://api.openai.com/v1/responses"),
-            ),
-            body={},
-        )),
+        Mock(
+            side_effect=AuthenticationError(
+                "provider authentication failed",
+                response=Response(
+                    401,
+                    request=Request("POST", "https://api.openai.com/v1/responses"),
+                ),
+                body={},
+            )
+        ),
     )
 
     failed = client.post(
@@ -681,25 +841,39 @@ def test_provider_authentication_failure_releases_both_content_reservations(
     assert failed.status_code == 502
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        reservations = db.scalars(select(AIUsageReservation).where(
-            AIUsageReservation.business_id == business_id,
-        )).all()
+        reservations = db.scalars(
+            select(AIUsageReservation).where(
+                AIUsageReservation.business_id == business_id,
+            )
+        ).all()
         assert {reservation.metric for reservation in reservations} == {
             "leo_generation",
         }
         assert {reservation.status for reservation in reservations} == {"failed"}
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 0
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 0
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 0
+        )
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 0
+        )
 
 
 def test_valeria_generation_remains_available_when_sofia_quota_is_exhausted(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
@@ -720,38 +894,57 @@ def test_valeria_generation_remains_available_when_sofia_quota_is_exhausted(
                 assert replay is False
                 db.commit()
                 entitlement_service.finish_usage(
-                    db, reservation.id, succeeded=True,
+                    db,
+                    reservation.id,
+                    succeeded=True,
                 )
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 5
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 5
-        entitlement = db.scalar(select(CustomerEntitlement).where(
-            CustomerEntitlement.organization_id == organization.id,
-        ))
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 5
+        )
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 5
+        )
+        entitlement = db.scalar(
+            select(CustomerEntitlement).where(
+                CustomerEntitlement.organization_id == organization.id,
+            )
+        )
         assert entitlement is not None
         assert (
             entitlement.limits["leo_generations"]
             - entitlement_repository.count_usage(
-                db, organization.id, "leo_generation",
+                db,
+                organization.id,
+                "leo_generation",
             )
         ) == 15
     from app.auth import get_authenticated_principal
     from app.main import app
 
     app.dependency_overrides[get_authenticated_principal] = lambda: principal
-    provider = Mock(return_value={
-        "title": "A test draft",
-        "caption": "A test caption",
-        "platform": "Facebook",
-        "image_prompt": "A test image prompt",
-        "video_script": "A test video script",
-    })
+    provider = Mock(
+        return_value={
+            "title": "A test draft",
+            "caption": "A test caption",
+            "platform": "Facebook",
+            "image_prompt": "A test image prompt",
+            "video_script": "A test video script",
+        }
+    )
     monkeypatch.setattr(
         "app.features.content.generation_service.generate_marketing_content",
         provider,
@@ -766,35 +959,54 @@ def test_valeria_generation_remains_available_when_sofia_quota_is_exhausted(
     provider.assert_called_once()
     with Session(engine) as db:
         organization = entitlement_repository.organization_for_business(
-            db, business_id,
+            db,
+            business_id,
         )
-        reservations = db.scalars(select(AIUsageReservation).where(
-            AIUsageReservation.business_id == business_id,
-        )).all()
-        assert sum(
-            reservation.metric == "sofia_request" for reservation in reservations
-        ) == 5
-        assert sum(
-            reservation.metric == "leo_generation" for reservation in reservations
-        ) == 6
-        assert entitlement_repository.count_usage(
-            db, organization.id, "sofia_request",
-        ) == 5
-        entitlement = db.scalar(select(CustomerEntitlement).where(
-            CustomerEntitlement.organization_id == organization.id,
-        ))
+        reservations = db.scalars(
+            select(AIUsageReservation).where(
+                AIUsageReservation.business_id == business_id,
+            )
+        ).all()
+        assert (
+            sum(reservation.metric == "sofia_request" for reservation in reservations)
+            == 5
+        )
+        assert (
+            sum(reservation.metric == "leo_generation" for reservation in reservations)
+            == 6
+        )
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "sofia_request",
+            )
+            == 5
+        )
+        entitlement = db.scalar(
+            select(CustomerEntitlement).where(
+                CustomerEntitlement.organization_id == organization.id,
+            )
+        )
         assert entitlement is not None
         assert entitlement.limits["sofia_requests"] == 5
-        assert entitlement_repository.count_usage(
-            db, organization.id, "leo_generation",
-        ) == 6
+        assert (
+            entitlement_repository.count_usage(
+                db,
+                organization.id,
+                "leo_generation",
+            )
+            == 6
+        )
         assert entitlement.limits["leo_generations"] == 20
 
 
 def test_provider_rate_limit_has_a_distinct_error_code(isolated_client, monkeypatch):
     client, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, subject="provider-rate-limit-customer",
+        engine,
+        monkeypatch,
+        subject="provider-rate-limit-customer",
     )
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -802,14 +1014,16 @@ def test_provider_rate_limit_has_a_distinct_error_code(isolated_client, monkeypa
     app.dependency_overrides[get_authenticated_principal] = lambda: principal
     monkeypatch.setattr(
         "app.features.content.adapters.chat_with_sofia",
-        Mock(side_effect=RateLimitError(
-            "provider limit reached",
-            response=Response(
-                429,
-                request=Request("POST", "https://api.openai.com/v1/responses"),
-            ),
-            body={},
-        )),
+        Mock(
+            side_effect=RateLimitError(
+                "provider limit reached",
+                response=Response(
+                    429,
+                    request=Request("POST", "https://api.openai.com/v1/responses"),
+                ),
+                body={},
+            )
+        ),
     )
 
     response = client.post(
@@ -823,13 +1037,16 @@ def test_provider_rate_limit_has_a_distinct_error_code(isolated_client, monkeypa
 
 
 def test_trial_disables_image_generation_and_revisions_before_provider_calls(
-    isolated_client, monkeypatch,
+    isolated_client,
+    monkeypatch,
 ):
     from unittest.mock import Mock
 
     client, engine = isolated_client
     principal, business_id = _create_trial_business(
-        engine, monkeypatch, subject="trial-media-customer",
+        engine,
+        monkeypatch,
+        subject="trial-media-customer",
     )
     from app.auth import get_authenticated_principal
     from app.main import app
@@ -837,26 +1054,30 @@ def test_trial_disables_image_generation_and_revisions_before_provider_calls(
     app.dependency_overrides[get_authenticated_principal] = lambda: principal
     draft_id = "trial-image-draft"
     with Session(engine) as db:
-        db.add(Draft(
-            id=draft_id,
-            business_id=business_id,
-            title="Trial draft",
-            caption="Caption",
-            platform="facebook",
-            status="pending",
-            image_prompt="A product on a blue background",
-            image_status="completed",
-            image_url=f"businesses/{business_id}/original.png",
-        ))
+        db.add(
+            Draft(
+                id=draft_id,
+                business_id=business_id,
+                title="Trial draft",
+                caption="Caption",
+                platform="facebook",
+                status="pending",
+                image_prompt="A product on a blue background",
+                image_status="completed",
+                image_url=f"businesses/{business_id}/original.png",
+            )
+        )
         db.commit()
 
     generate = Mock(return_value=f"businesses/{business_id}/generated.png")
     edit = Mock(return_value=f"businesses/{business_id}/revised.png")
     monkeypatch.setattr(
-        "app.features.media.workflows_service.generate_marketing_image", generate,
+        "app.features.media.workflows_service.generate_marketing_image",
+        generate,
     )
     monkeypatch.setattr(
-        "app.features.media.workflows_service.edit_marketing_image", edit,
+        "app.features.media.workflows_service.edit_marketing_image",
+        edit,
     )
 
     generated = client.post(f"/drafts/{draft_id}/generate-image")
@@ -878,22 +1099,30 @@ def test_trial_disables_image_generation_and_revisions_before_provider_calls(
         assert db.query(ImageRevision).filter_by(draft_id=draft_id).count() == 0
 
 
-def test_trial_heygen_zero_limit_overrides_operator_allowance(isolated_client, monkeypatch):
+def test_trial_heygen_zero_limit_overrides_operator_allowance(
+    isolated_client, monkeypatch
+):
     _, engine = isolated_client
     principal, business_id = _create_trial_business(engine, monkeypatch)
     monkeypatch.setenv(
         "HEYGEN_BUSINESS_ALLOWANCES",
-        json.dumps({
-            business_id: {
-                "max_generations": 100,
-                "max_script_characters": 5000,
-                "max_concurrent_jobs": 10,
-            },
-        }),
+        json.dumps(
+            {
+                business_id: {
+                    "max_generations": 100,
+                    "max_script_characters": 5000,
+                    "max_concurrent_jobs": 10,
+                },
+            }
+        ),
     )
     with Session(engine) as db:
         context = require_permission(
-            db, principal, business_id, Permission.GENERATE_MEDIA, lock=True,
+            db,
+            principal,
+            business_id,
+            Permission.GENERATE_MEDIA,
+            lock=True,
         )
         with pytest.raises(ApplicationError) as blocked:
             heygen_usage_service.require_capacity(db, context, "A test script")

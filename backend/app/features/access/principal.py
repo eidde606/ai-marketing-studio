@@ -13,8 +13,12 @@ class Principal:
     subject: str
 
     def __post_init__(self) -> None:
-        if (not isinstance(self.issuer, str) or not self.issuer.strip()
-                or not isinstance(self.subject, str) or not self.subject.strip()):
+        if (
+            not isinstance(self.issuer, str)
+            or not self.issuer.strip()
+            or not isinstance(self.subject, str)
+            or not self.subject.strip()
+        ):
             raise ValueError("Verified issuer and subject are required")
 
 

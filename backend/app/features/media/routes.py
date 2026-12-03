@@ -1,4 +1,5 @@
 """Authenticated HeyGen asset endpoints."""
+
 import json
 import os
 import httpx
@@ -22,14 +23,12 @@ from app.http_errors import http_error
 from . import asset_access_service, generation_service, workflows_service
 from .heygen_provider import HeyGenConfigurationError
 from .schemas import (
-    AvatarLook,
     AvatarLookPage,
     AvatarOwnership,
     AvatarType,
     HeyGenAssetAssignmentRequest,
     HeyGenGenerationRequest,
     HeyGenGenerationResponse,
-    HeyGenVoice,
     HeyGenVoicePage,
     ImageReuseRequest,
     ImageRevisionRequest,
@@ -49,7 +48,9 @@ def upload_draft_video(
 ):
     try:
         draft = workflows_service.prepare_manual_video_upload(
-            db, principal, draft_id,
+            db,
+            principal,
+            draft_id,
         )
         if file.content_type != "video/mp4":
             raise http_error(
@@ -85,7 +86,9 @@ def upload_draft_image(
 ):
     try:
         _context, draft = workflows_service.prepare_manual_image_upload(
-            db, principal, draft_id,
+            db,
+            principal,
+            draft_id,
         )
         image_bytes = file.file.read(
             workflows_service.MAX_MANUAL_IMAGE_SIZE + 1,
@@ -115,7 +118,9 @@ def get_reusable_images(
 ):
     try:
         return workflows_service.list_reusable_images(
-            db, principal, draft_id,
+            db,
+            principal,
+            draft_id,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -312,8 +317,11 @@ def assign_private_heygen_asset(
 ):
     try:
         return asset_access_service.assign_private_asset(
-            db, principal, business_id,
-            request.asset_type, request.provider_asset_id,
+            db,
+            principal,
+            business_id,
+            request.asset_type,
+            request.provider_asset_id,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -328,8 +336,11 @@ def revoke_private_heygen_asset(
 ):
     try:
         asset_access_service.remove_private_asset(
-            db, principal, business_id,
-            request.asset_type, request.provider_asset_id,
+            db,
+            principal,
+            business_id,
+            request.asset_type,
+            request.provider_asset_id,
         )
         return {"revoked": True}
     except ApplicationError as exc:
@@ -348,7 +359,9 @@ def list_avatar_assets(
 ):
     try:
         return asset_access_service.list_avatar_assets(
-            db, principal, business_id,
+            db,
+            principal,
+            business_id,
             avatar_type=avatar_type,
             ownership=ownership,
             limit=limit,
@@ -371,7 +384,9 @@ def list_voice_assets(
 ):
     try:
         return asset_access_service.list_voice_assets(
-            db, principal, business_id,
+            db,
+            principal,
+            business_id,
             voice_type=voice_type,
             limit=limit,
             token=token,
@@ -412,6 +427,7 @@ def get_heygen_usage(
     db: Session = Depends(get_db),
 ):
     from . import usage_service
+
     try:
         return usage_service.usage(db, principal, business_id)
     except ApplicationError as exc:
@@ -479,7 +495,9 @@ async def receive_heygen_webhook(
         request.headers.get("signature"),
     ):
         if not os.getenv("HEYGEN_WEBHOOK_SECRET"):
-            raise HTTPException(status_code=503, detail="HeyGen webhook is not configured")
+            raise HTTPException(
+                status_code=503, detail="HeyGen webhook is not configured"
+            )
         raise HTTPException(status_code=401, detail="Invalid HeyGen webhook signature")
 
     try:
@@ -490,7 +508,9 @@ async def receive_heygen_webhook(
     event_type = event.get("event_type") if isinstance(event, dict) else None
     event_data = event.get("event_data") if isinstance(event, dict) else None
     video_id = event_data.get("video_id") if isinstance(event_data, dict) else None
-    callback_id = event_data.get("callback_id") if isinstance(event_data, dict) else None
+    callback_id = (
+        event_data.get("callback_id") if isinstance(event_data, dict) else None
+    )
     if (
         event_type not in {"avatar_video.success", "avatar_video.fail"}
         or not isinstance(video_id, str)

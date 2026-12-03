@@ -1,4 +1,5 @@
 """Trial lifecycle, effective access, and concurrency-safe usage policy."""
+
 from datetime import datetime, timedelta, timezone
 from math import ceil
 import json
@@ -34,12 +35,14 @@ _USAGE_LIMITS = {
     "sofia_request": "sofia_requests",
     "edian_analysis": "edian_analyses",
 }
-_AI_PERMISSIONS = frozenset({
-    Permission.USE_SOFIA,
-    Permission.USE_LEO,
-    Permission.USE_EDIAN,
-    Permission.GENERATE_MEDIA,
-})
+_AI_PERMISSIONS = frozenset(
+    {
+        Permission.USE_SOFIA,
+        Permission.USE_LEO,
+        Permission.USE_EDIAN,
+        Permission.GENERATE_MEDIA,
+    }
+)
 _MISSING_AI_ENTITLEMENT = (
     "An active trial or subscription is required to use AI features."
 )
@@ -80,7 +83,9 @@ def trial_limits() -> dict[str, int]:
 
 def monthly_subscription_limits() -> dict[str, int]:
     return _configured_limits(
-        "STRIPE_MONTHLY_LIMITS_JSON", _MONTHLY_LIMIT_DEFAULTS, "Subscription",
+        "STRIPE_MONTHLY_LIMITS_JSON",
+        _MONTHLY_LIMIT_DEFAULTS,
+        "Subscription",
     )
 
 
@@ -95,17 +100,18 @@ def _configured_limits(
     try:
         parsed = json.loads(raw)
         required = set(defaults) - {"edian_analyses"}
-        if (
-            not isinstance(parsed, dict)
-            or frozenset(parsed) not in {frozenset(defaults), frozenset(required)}
-        ):
+        if not isinstance(parsed, dict) or frozenset(parsed) not in {
+            frozenset(defaults),
+            frozenset(required),
+        }:
             raise ValueError
         if any(type(value) is not int or value < 0 for value in parsed.values()):
             raise ValueError
         return {**defaults, **parsed}
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         raise ApplicationError(
-            ErrorKind.UNAVAILABLE, f"{label} limit configuration is invalid",
+            ErrorKind.UNAVAILABLE,
+            f"{label} limit configuration is invalid",
         ) from None
 
 
@@ -121,18 +127,26 @@ def activate_trial(db: Session, organization_id: str) -> CustomerEntitlement:
         raise ApplicationError(ErrorKind.UNAVAILABLE, "Trial activation is not enabled")
     organization = repository.organization_by_id(db, organization_id, lock=True)
     if organization is None:
-        raise ApplicationError(ErrorKind.CONFLICT, "Customer organization is unavailable")
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "Customer organization is unavailable"
+        )
     current = repository.entitlement_for_organization(db, organization.id, lock=True)
     if current is not None:
-        raise ApplicationError(ErrorKind.CONFLICT, "This customer organization already used its trial")
+        raise ApplicationError(
+            ErrorKind.CONFLICT, "This customer organization already used its trial"
+        )
     limits = trial_limits()
     started_at = datetime.now(timezone.utc)
     try:
         days = int(os.getenv("TRIAL_DAYS", "14"))
     except ValueError:
-        raise ApplicationError(ErrorKind.UNAVAILABLE, "Trial duration configuration is invalid") from None
+        raise ApplicationError(
+            ErrorKind.UNAVAILABLE, "Trial duration configuration is invalid"
+        ) from None
     if days != 14:
-        raise ApplicationError(ErrorKind.UNAVAILABLE, "Trial duration must remain 14 days")
+        raise ApplicationError(
+            ErrorKind.UNAVAILABLE, "Trial duration must remain 14 days"
+        )
     entitlement = CustomerEntitlement(
         organization_id=organization.id,
         status="trialing",
@@ -147,19 +161,30 @@ def activate_trial(db: Session, organization_id: str) -> CustomerEntitlement:
 def prepare_workspace_activation(db: Session, user_id: str):
     """Lock the durable owner identity, start one trial, and enforce workspace count."""
     organization = ensure_customer_organization(db, user_id)
-    entitlement = repository.entitlement_for_organization(db, organization.id, lock=True)
+    entitlement = repository.entitlement_for_organization(
+        db, organization.id, lock=True
+    )
     if entitlement is None:
         if not trials_enabled():
-            raise ApplicationError(ErrorKind.UNAVAILABLE, "Customer workspace activation is not enabled")
+            raise ApplicationError(
+                ErrorKind.UNAVAILABLE, "Customer workspace activation is not enabled"
+            )
         entitlement = activate_trial(db, organization.id)
     status = effective_status(entitlement)
     if status not in {"trialing", "active", "operator_granted"}:
-        raise ApplicationError(ErrorKind.LIMIT_EXCEEDED, "Your trial or subscription has ended")
+        raise ApplicationError(
+            ErrorKind.LIMIT_EXCEEDED, "Your trial or subscription has ended"
+        )
     limit = (entitlement.limits or {}).get("businesses", 0)
     if type(limit) is not int or limit < 1:
-        raise ApplicationError(ErrorKind.LIMIT_EXCEEDED, "No additional business workspace is available")
+        raise ApplicationError(
+            ErrorKind.LIMIT_EXCEEDED, "No additional business workspace is available"
+        )
     if repository.count_businesses(db, organization.id) >= limit:
-        raise ApplicationError(ErrorKind.LIMIT_EXCEEDED, "This account has reached its business workspace limit")
+        raise ApplicationError(
+            ErrorKind.LIMIT_EXCEEDED,
+            "This account has reached its business workspace limit",
+        )
     return organization, entitlement
 
 
@@ -167,7 +192,9 @@ def require_campaign_capacity(db: Session, business_id: str) -> None:
     organization = repository.organization_for_business(db, business_id, lock=True)
     if organization is None:
         return
-    entitlement = repository.entitlement_for_organization(db, organization.id, lock=True)
+    entitlement = repository.entitlement_for_organization(
+        db, organization.id, lock=True
+    )
     if entitlement is None:
         return
     status = effective_status(entitlement)
@@ -175,19 +202,30 @@ def require_campaign_capacity(db: Session, business_id: str) -> None:
         raise ApplicationError(ErrorKind.LIMIT_EXCEEDED, "Your trial has ended")
     limit = (entitlement.limits or {}).get("campaigns", 0)
     if type(limit) is not int or limit < 0:
-        raise ApplicationError(ErrorKind.UNAVAILABLE, "Campaign limit configuration is invalid")
+        raise ApplicationError(
+            ErrorKind.UNAVAILABLE, "Campaign limit configuration is invalid"
+        )
     period_start = entitlement.current_period_start if status == "active" else None
-    if repository.count_campaigns(
-        db, organization.id, since=period_start,
-    ) >= limit:
-        raise ApplicationError(ErrorKind.LIMIT_EXCEEDED, "This trial campaign allowance is exhausted")
+    if (
+        repository.count_campaigns(
+            db,
+            organization.id,
+            since=period_start,
+        )
+        >= limit
+    ):
+        raise ApplicationError(
+            ErrorKind.LIMIT_EXCEEDED, "This trial campaign allowance is exhausted"
+        )
 
 
 def entitlement_for_business(db: Session, business_id: str):
     return repository.entitlement_for_business(db, business_id)
 
 
-def effective_status(entitlement: CustomerEntitlement, *, now: datetime | None = None) -> str:
+def effective_status(
+    entitlement: CustomerEntitlement, *, now: datetime | None = None
+) -> str:
     now = now or datetime.now(timezone.utc)
     if entitlement.status == "trialing":
         expiry = entitlement.trial_expires_at
@@ -211,7 +249,9 @@ def effective_status(entitlement: CustomerEntitlement, *, now: datetime | None =
     return entitlement.status
 
 
-def assert_mutation_allowed(db: Session, business_id: str, permission: Permission) -> None:
+def assert_mutation_allowed(
+    db: Session, business_id: str, permission: Permission
+) -> None:
     entitlement = repository.entitlement_for_business(db, business_id)
     if entitlement is None:
         if permission in _AI_PERMISSIONS:
@@ -225,7 +265,9 @@ def assert_mutation_allowed(db: Session, business_id: str, permission: Permissio
     if status in {"trialing", "active", "operator_granted"}:
         return
     if permission in {
-        Permission.READ, Permission.EDIT_BUSINESS, Permission.PUBLISH,
+        Permission.READ,
+        Permission.EDIT_BUSINESS,
+        Permission.PUBLISH,
         Permission.MANAGE_BILLING,
     }:
         return
@@ -239,7 +281,9 @@ def assert_mutation_allowed(db: Session, business_id: str, permission: Permissio
 def assert_publishing_allowed(db: Session, business_id: str) -> None:
     entitlement = repository.entitlement_for_business(db, business_id)
     if entitlement is None or effective_status(entitlement) in {
-        "trialing", "active", "operator_granted",
+        "trialing",
+        "active",
+        "operator_granted",
     }:
         return
     raise ApplicationError(
@@ -291,16 +335,24 @@ def reserve_usage(
         )
     organization = repository.organization_for_business(db, business_id, lock=True)
     if organization is None:
-        raise ApplicationError(ErrorKind.FORBIDDEN, "Customer organization is unavailable")
+        raise ApplicationError(
+            ErrorKind.FORBIDDEN, "Customer organization is unavailable"
+        )
     if idempotency_key is None:
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "A valid idempotency key is required")
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "A valid idempotency key is required"
+        )
     key = idempotency_key.strip()
     if not key or len(key) > 128:
-        raise ApplicationError(ErrorKind.INVALID_INPUT, "A valid idempotency key is required")
+        raise ApplicationError(
+            ErrorKind.INVALID_INPUT, "A valid idempotency key is required"
+        )
     existing = repository.usage_reservation_by_key(db, organization.id, metric, key)
     if existing is not None:
         if existing.business_id != business_id or existing.user_id != principal.user_id:
-            raise ApplicationError(ErrorKind.CONFLICT, "This idempotency key was already used")
+            raise ApplicationError(
+                ErrorKind.CONFLICT, "This idempotency key was already used"
+            )
         return existing, True
     limits = entitlement.limits or {}
     limit_name = _USAGE_LIMITS[metric]
@@ -311,7 +363,9 @@ def reserve_usage(
     )
     limit = limits.get(limit_name, legacy_default)
     if type(limit) is not int or limit < 0:
-        raise ApplicationError(ErrorKind.UNAVAILABLE, "Trial usage configuration is invalid")
+        raise ApplicationError(
+            ErrorKind.UNAVAILABLE, "Trial usage configuration is invalid"
+        )
     period_start = entitlement.current_period_start if status == "active" else None
     if repository.count_usage(db, organization.id, metric, since=period_start) >= limit:
         raise ApplicationError(
@@ -339,16 +393,27 @@ def finish_usage_batch(
     status = "succeeded" if succeeded else "uncertain"
     updated = False
     for reservation_id in reservation_ids:
-        updated = repository.update_usage_reservation(
-            db, reservation_id, status=status, result_id=result_id,
-        ) or updated
+        updated = (
+            repository.update_usage_reservation(
+                db,
+                reservation_id,
+                status=status,
+                result_id=result_id,
+            )
+            or updated
+        )
     if updated:
         Transactions(db).commit()
 
 
-def finish_usage(db: Session, reservation_id: str, *, succeeded: bool, result_id: str | None = None):
+def finish_usage(
+    db: Session, reservation_id: str, *, succeeded: bool, result_id: str | None = None
+):
     finish_usage_batch(
-        db, [reservation_id], succeeded=succeeded, result_id=result_id,
+        db,
+        [reservation_id],
+        succeeded=succeeded,
+        result_id=result_id,
     )
 
 
@@ -377,7 +442,9 @@ def usage_for_business(
     context: TenantAccess,
 ):
     if context.business_id != business_id:
-        raise ApplicationError(ErrorKind.FORBIDDEN, "Authorized business context is required")
+        raise ApplicationError(
+            ErrorKind.FORBIDDEN, "Authorized business context is required"
+        )
     entitlement = repository.entitlement_for_business(db, business_id)
     if entitlement is None:
         return None
@@ -386,22 +453,35 @@ def usage_for_business(
     effective = effective_status(entitlement)
     period_start = entitlement.current_period_start if effective == "active" else None
     campaign_count = repository.count_campaigns(
-        db, organization_id, since=period_start,
+        db,
+        organization_id,
+        since=period_start,
     )
     leo_used = repository.count_usage(
-        db, organization_id, "leo_generation", since=period_start,
+        db,
+        organization_id,
+        "leo_generation",
+        since=period_start,
     )
     sofia_used = repository.count_usage(
-        db, organization_id, "sofia_request", since=period_start,
+        db,
+        organization_id,
+        "sofia_request",
+        since=period_start,
     )
     edian_used = repository.count_usage_scoped(
-        db, context, "edian_analysis", since=period_start,
+        db,
+        context,
+        "edian_analysis",
+        since=period_start,
     )
     now = datetime.now(timezone.utc)
     expires_at = entitlement.trial_expires_at
     if expires_at is not None and expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
-    remaining_days = max(0, ceil((expires_at - now).total_seconds() / 86400)) if expires_at else 0
+    remaining_days = (
+        max(0, ceil((expires_at - now).total_seconds() / 86400)) if expires_at else 0
+    )
     return {
         "status": effective_status(entitlement),
         "provider_status": entitlement.payment_provider_status,
@@ -413,8 +493,14 @@ def usage_for_business(
                 "used": repository.count_businesses(db, organization_id),
                 "limit": limits.get("businesses", 0),
             },
-            "leo_generations": {"used": leo_used, "limit": limits.get("leo_generations", 0)},
-            "sofia_requests": {"used": sofia_used, "limit": limits.get("sofia_requests", 0)            },
+            "leo_generations": {
+                "used": leo_used,
+                "limit": limits.get("leo_generations", 0),
+            },
+            "sofia_requests": {
+                "used": sofia_used,
+                "limit": limits.get("sofia_requests", 0),
+            },
             "edian_analyses": {
                 "used": edian_used,
                 "limit": limits.get(
@@ -425,11 +511,16 @@ def usage_for_business(
                 ),
             },
             "campaigns": {"used": campaign_count, "limit": limits.get("campaigns", 0)},
-            "heygen_generations": {"used": 0, "limit": limits.get("heygen_generations", 0)},
+            "heygen_generations": {
+                "used": 0,
+                "limit": limits.get("heygen_generations", 0),
+            },
         },
         "features": {
-            "leo_generation": effective in {"trialing", "active"} and leo_used < limits.get("leo_generations", 0),
-            "sofia_requests": effective in {"trialing", "active"} and sofia_used < limits.get("sofia_requests", 0),
+            "leo_generation": effective in {"trialing", "active"}
+            and leo_used < limits.get("leo_generations", 0),
+            "sofia_requests": effective in {"trialing", "active"}
+            and sofia_used < limits.get("sofia_requests", 0),
             "edian_analyses": (
                 effective in {"trialing", "active"}
                 and edian_used

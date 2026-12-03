@@ -1,4 +1,5 @@
 """Authenticated Facebook analytics endpoints."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,9 @@ async def get_facebook_draft_analytics(
 ):
     try:
         return await service.facebook_post_analytics(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc
@@ -55,7 +58,9 @@ async def get_facebook_draft_reach(
 ):
     try:
         return await service.facebook_post_reach(
-            draft_id, db=db, principal=principal,
+            draft_id,
+            db=db,
+            principal=principal,
         )
     except ApplicationError as exc:
         raise http_error(exc) from exc

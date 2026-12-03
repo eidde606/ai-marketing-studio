@@ -1,4 +1,5 @@
 """Sebastián plans first; Valeria creates content using that exact strategy."""
+
 import json
 
 from .context import BusinessProfile
@@ -32,7 +33,9 @@ def generate_marketing_content(
 ) -> dict[str, str]:
     """Sebastián plans varied content; Valeria creates the final post."""
     profile, history_context, campaign_context = _request_inputs(
-        business, recent_posts, campaign_instructions,
+        business,
+        recent_posts,
+        campaign_instructions,
     )
     adapters.validate_marketing_content_input(
         profile,
@@ -64,7 +67,9 @@ def validate_marketing_content_input(
     marketing_content_language: str = "en",
 ) -> None:
     profile, history_context, campaign_context = _request_inputs(
-        business, recent_posts, campaign_instructions,
+        business,
+        recent_posts,
+        campaign_instructions,
     )
     adapters.validate_marketing_content_input(
         profile,
@@ -94,11 +99,7 @@ def _request_inputs(
     }
 
     recent_posts = recent_posts or []
-    campaign_context = (
-        campaign_instructions.strip()
-        if campaign_instructions
-        else None
-    )
+    campaign_context = campaign_instructions.strip() if campaign_instructions else None
     history_context = json.dumps([], ensure_ascii=False)
     profile_fields = {"name"}
     essential_profile = {"name": business.name}
@@ -119,17 +120,18 @@ def _request_inputs(
             for key, value in all_profile_fields.items()
             if key in candidate_fields
         }
-        if dynamic_input_size_bytes(
-            candidate_profile,
-            history_context,
-            campaign_context,
-        ) <= MAX_DYNAMIC_INPUT_BYTES:
+        if (
+            dynamic_input_size_bytes(
+                candidate_profile,
+                history_context,
+                campaign_context,
+            )
+            <= MAX_DYNAMIC_INPUT_BYTES
+        ):
             profile_fields = candidate_fields
 
     profile = {
-        key: value
-        for key, value in all_profile_fields.items()
-        if key in profile_fields
+        key: value for key, value in all_profile_fields.items() if key in profile_fields
     }
     selected_posts: list[dict[str, str]] = []
     for post in recent_posts:
@@ -137,11 +139,14 @@ def _request_inputs(
             [*selected_posts, post],
             ensure_ascii=False,
         )
-        if dynamic_input_size_bytes(
-            profile,
-            candidate_history,
-            campaign_context,
-        ) > MAX_DYNAMIC_INPUT_BYTES:
+        if (
+            dynamic_input_size_bytes(
+                profile,
+                candidate_history,
+                campaign_context,
+            )
+            > MAX_DYNAMIC_INPUT_BYTES
+        ):
             break
         selected_posts.append(post)
         history_context = candidate_history
