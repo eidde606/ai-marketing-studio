@@ -8,9 +8,7 @@ type LinkLabel =
   | "legal.link.deletion"
   | "legal.link.contact";
 
-const links: ReadonlyArray<
-  readonly [LegalPage, LinkLabel]
-> = [
+const links: ReadonlyArray<readonly [LegalPage, LinkLabel]> = [
   ["privacy", "legal.link.privacy"],
   ["terms", "legal.link.terms"],
   ["subscriptions", "legal.link.subscriptions"],

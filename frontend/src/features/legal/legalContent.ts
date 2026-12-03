@@ -6,10 +6,7 @@ type PolicyCopy = { title: string; intro: string; sections: PolicySection[] };
 
 type PolicyPage = Exclude<LegalPage, "contact">;
 
-export const policyCopy: Record<
-  PolicyPage,
-  Record<Language, PolicyCopy>
-> = {
+export const policyCopy: Record<PolicyPage, Record<Language, PolicyCopy>> = {
   privacy: {
     en: {
       title: "Privacy Policy",

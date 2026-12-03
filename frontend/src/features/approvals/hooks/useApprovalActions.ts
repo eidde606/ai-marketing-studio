@@ -89,7 +89,11 @@ export function useApprovalActions(
       ) {
         instagram = instagramResult.value.username;
       }
-      setPublisherStatus({ businessId: selectedBusinessId, facebook, instagram });
+      setPublisherStatus({
+        businessId: selectedBusinessId,
+        facebook,
+        instagram,
+      });
     });
 
     return () => {

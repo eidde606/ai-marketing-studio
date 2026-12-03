@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Draft } from "../services/draftsApi";
 import ContentPage from "./ContentPage";
@@ -84,14 +90,18 @@ describe("ContentPage", () => {
   });
 
   it("loads private image previews only after explicit selection", async () => {
-    mocks.getDraftImage.mockResolvedValue({ image_url: "https://private.test/image" });
+    mocks.getDraftImage.mockResolvedValue({
+      image_url: "https://private.test/image",
+    });
     render(<ContentPage drafts={[draft()]} loading={false} error={null} />);
 
     fireEvent.click(screen.getByRole("button", { name: "View preview" }));
 
     expect(mocks.getDraftImage).toHaveBeenCalledWith("draft-1");
     expect(
-      await screen.findByRole("img", { name: "Preview of Lanzamiento de producto" }),
+      await screen.findByRole("img", {
+        name: "Preview of Lanzamiento de producto",
+      }),
     ).toHaveProperty("src", "https://private.test/image");
   });
 
@@ -149,8 +159,8 @@ describe("ContentPage", () => {
     );
     expect((video as HTMLVideoElement).controls).toBe(true);
     expect((video as HTMLVideoElement).playsInline).toBe(true);
-    expect(video.parentElement?.classList.contains("content-library-card__media")).toBe(
-      true,
-    );
+    expect(
+      video.parentElement?.classList.contains("content-library-card__media"),
+    ).toBe(true);
   });
 });

@@ -50,9 +50,7 @@ export function ImageRevisionEditor({
 
       {showImageEditor[draft.id] && (
         <div id={`ai-editor-content-${draft.id}`} className="ai-editor-content">
-          <p>
-            {t("media.imageInstructions")}
-          </p>
+          <p>{t("media.imageInstructions")}</p>
 
           {revisionErrors[draft.id] && (
             <p role="alert" style={{ color: "#b91c1c" }}>
@@ -134,9 +132,7 @@ export function ImageRevisionEditor({
               </div>
             </>
           ) : revisions[draft.id]?.status === "generating" ? (
-            <p role="status">
-              {t("media.revisionGenerating")}
-            </p>
+            <p role="status">{t("media.revisionGenerating")}</p>
           ) : (
             <>
               <label htmlFor={`image-instructions-${draft.id}`}>
@@ -192,9 +188,7 @@ export function ImageRevisionEditor({
                   : t("media.generateRevision")}
               </button>
 
-              <small>
-                {t("media.costNotice")}
-              </small>
+              <small>{t("media.costNotice")}</small>
             </>
           )}
 

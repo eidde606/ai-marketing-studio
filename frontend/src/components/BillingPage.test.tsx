@@ -24,12 +24,13 @@ vi.mock("../app/useLocalization", () => ({
             ? "Read the Subscription & Cancellation Policy"
             : key === "billing.cancelScheduled"
               ? `Stripe confirms cancellation for ${values?.date}.`
-        : values
-          ? Object.entries(values).reduce(
-              (text, [name, value]) => text.replace(`{${name}}`, String(value)),
-              key,
-            )
-          : key,
+              : values
+                ? Object.entries(values).reduce(
+                    (text, [name, value]) =>
+                      text.replace(`{${name}}`, String(value)),
+                    key,
+                  )
+                : key,
   }),
 }));
 
@@ -112,59 +113,53 @@ describe("BillingPage", () => {
   });
 
   it("discloses the no-refund policy and links to the policy before checkout", async () => {
-      vi.mocked(getBillingOverview).mockResolvedValue({
-        ...trialOverview,
-        checkout_available: true,
-      });
-      const { container } = render(
-        <BillingPage businessId="business-1" membershipRole="owner" />,
-      );
+    vi.mocked(getBillingOverview).mockResolvedValue({
+      ...trialOverview,
+      checkout_available: true,
+    });
+    const { container } = render(
+      <BillingPage businessId="business-1" membershipRole="owner" />,
+    );
 
-      expect(
-        await screen.findByText(
-          /All subscription payments are non-refundable/,
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole("link", {
+    expect(
+      await screen.findByText(/All subscription payments are non-refundable/),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", {
           name: "Read the Subscription & Cancellation Policy",
-        }).getAttribute("href"),
-      ).toBe("/subscriptions");
-      const disclosure = container.querySelector(".billing-refund-disclosure");
-      const checkout = screen.getByRole("button", {
-        name: /billing.upgrade/,
-      });
-      expect(
-        Boolean(
-          disclosure &&
-            checkout.compareDocumentPosition(disclosure) &
-              Node.DOCUMENT_POSITION_PRECEDING,
-        ),
-      ).toBe(true);
+        })
+        .getAttribute("href"),
+    ).toBe("/subscriptions");
+    const disclosure = container.querySelector(".billing-refund-disclosure");
+    const checkout = screen.getByRole("button", {
+      name: /billing.upgrade/,
+    });
+    expect(
+      Boolean(
+        disclosure &&
+        checkout.compareDocumentPosition(disclosure) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+      ),
+    ).toBe(true);
   });
 
   it("requires a Stripe-confirmed status after returning from subscription management", async () => {
-      vi.mocked(getBillingOverview).mockResolvedValue({
-        ...trialOverview,
-        status: "active",
-        current_period_end: "2026-12-01T00:00:00Z",
-        cancel_at_period_end: true,
-        portal_available: true,
-      });
-      window.history.replaceState(null, "", "/?billing=returned");
-      render(<BillingPage businessId="business-1" membershipRole="owner" />);
+    vi.mocked(getBillingOverview).mockResolvedValue({
+      ...trialOverview,
+      status: "active",
+      current_period_end: "2026-12-01T00:00:00Z",
+      cancel_at_period_end: true,
+      portal_available: true,
+    });
+    window.history.replaceState(null, "", "/?billing=returned");
+    render(<BillingPage businessId="business-1" membershipRole="owner" />);
 
-      expect(await screen.findByText("billing.portalReturn")).toBeTruthy();
-      expect(
-        screen.getByText("billing.portalCancellationNotice"),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(/Stripe confirms cancellation for/),
-      ).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "common.refresh" }));
-      await waitFor(() =>
-        expect(getBillingOverview).toHaveBeenCalledTimes(2),
-      );
-      expect(createBillingPortal).not.toHaveBeenCalled();
+    expect(await screen.findByText("billing.portalReturn")).toBeTruthy();
+    expect(screen.getByText("billing.portalCancellationNotice")).toBeTruthy();
+    expect(screen.getByText(/Stripe confirms cancellation for/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "common.refresh" }));
+    await waitFor(() => expect(getBillingOverview).toHaveBeenCalledTimes(2));
+    expect(createBillingPortal).not.toHaveBeenCalled();
   });
 });

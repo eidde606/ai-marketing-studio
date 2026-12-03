@@ -1,9 +1,5 @@
 export type LegalPage =
-  | "privacy"
-  | "terms"
-  | "subscriptions"
-  | "data-deletion"
-  | "contact";
+  "privacy" | "terms" | "subscriptions" | "data-deletion" | "contact";
 
 export const pagePaths: Record<LegalPage, string> = {
   privacy: "/privacy",

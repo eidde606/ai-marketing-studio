@@ -1,11 +1,7 @@
 import { publicApiRequest } from "../../../lib/apiClient";
 
 export type ContactCategory =
-  | "general"
-  | "technical"
-  | "billing"
-  | "privacy"
-  | "problem";
+  "general" | "technical" | "billing" | "privacy" | "problem";
 
 export type ContactRequest = {
   name: string;

@@ -5,10 +5,7 @@ import { useLocalization } from "../../app/useLocalization";
 import { ApiError } from "../../lib/apiClient";
 import LegalFooter from "./LegalFooter";
 import { policyCopy } from "./legalContent";
-import {
-  pagePaths,
-  type LegalPage,
-} from "./pagePaths";
+import { pagePaths, type LegalPage } from "./pagePaths";
 import {
   submitContactRequest,
   type ContactCategory,
@@ -95,7 +92,12 @@ function ContactForm() {
       />
 
       <label htmlFor="contact-category">{t("legal.contact.category")}</label>
-      <select id="contact-category" name="category" required defaultValue="general">
+      <select
+        id="contact-category"
+        name="category"
+        required
+        defaultValue="general"
+      >
         {categories.map(([value, label]) => (
           <option value={value} key={value}>
             {t(label)}

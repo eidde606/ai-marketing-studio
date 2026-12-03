@@ -1,4 +1,3 @@
-
 import {
   BarChart3,
   Check,
@@ -10,7 +9,7 @@ import {
   Settings,
   Sparkles,
   Target,
-} from 'lucide-react';
+} from "lucide-react";
 
 import {
   Sheet,
@@ -20,19 +19,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '@/components/ui/sheet';
-import type { Translate } from "../app/localization";
+} from "@/components/ui/sheet";
 import { useLocalization } from "../app/useLocalization";
+import { getSectionLabel, type Section } from "./sidebarLabels";
 
-export type Section =
-  | 'Resumen'
-  | 'Campañas'
-  | 'Contenido'
-  | 'Equipo IA'
-  | 'Aprobaciones'
-  | 'Analíticas'
-  | 'Facturación'
-  | 'Configuración';
+export type { Section } from "./sidebarLabels";
 
 type SidebarProps = {
   activeSection: Section;
@@ -49,14 +40,14 @@ const sections: Array<{
   label: Section;
   icon: typeof Home;
 }> = [
-  { label: 'Resumen', icon: Home },
-  { label: 'Campañas', icon: Target },
-  { label: 'Contenido', icon: FileText },
-  { label: 'Equipo IA', icon: Network },
-  { label: 'Aprobaciones', icon: Check },
-  { label: 'Analíticas', icon: BarChart3 },
-  { label: 'Facturación', icon: CreditCard },
-  { label: 'Configuración', icon: Settings },
+  { label: "Resumen", icon: Home },
+  { label: "Campañas", icon: Target },
+  { label: "Contenido", icon: FileText },
+  { label: "Equipo IA", icon: Network },
+  { label: "Aprobaciones", icon: Check },
+  { label: "Analíticas", icon: BarChart3 },
+  { label: "Facturación", icon: CreditCard },
+  { label: "Configuración", icon: Settings },
 ];
 
 function Brand() {
@@ -72,21 +63,6 @@ function Brand() {
       </div>
     </div>
   );
-}
-
-const sectionMessage: Record<Section, Parameters<Translate>[0]> = {
-  Resumen: "nav.home",
-  Campañas: "nav.campaigns",
-  Contenido: "nav.content",
-  "Equipo IA": "nav.aiTeam",
-  Aprobaciones: "nav.approvals",
-  Analíticas: "nav.analytics",
-  Facturación: "nav.billing",
-  Configuración: "nav.settings",
-};
-
-export function getSectionLabel(section: Section, t: Translate) {
-  return t(sectionMessage[section]);
 }
 
 function UserFooter({
@@ -128,7 +104,7 @@ function Navigation({
           <button
             type="button"
             className={`app-sidebar__nav-item${active ? " is-active" : ""}`}
-            aria-current={active ? 'page' : undefined}
+            aria-current={active ? "page" : undefined}
             onClick={() => onSectionChange(label)}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -136,7 +112,7 @@ function Navigation({
               {getSectionLabel(label, t)}
             </span>
 
-            {label === 'Aprobaciones' && pendingCount > 0 && (
+            {label === "Aprobaciones" && pendingCount > 0 && (
               <b
                 className="app-sidebar__count"
                 aria-label={t("nav.pendingApprovals", {
@@ -198,16 +174,11 @@ export function Sidebar({
             </button>
           </SheetTrigger>
 
-          <SheetContent
-            side="left"
-            className="app-sidebar__mobile-content"
-          >
+          <SheetContent side="left" className="app-sidebar__mobile-content">
             <SheetHeader className="app-sidebar__mobile-header">
               <Brand />
 
-              <SheetTitle className="sr-only">
-                {t("nav.main")}
-              </SheetTitle>
+              <SheetTitle className="sr-only">{t("nav.main")}</SheetTitle>
 
               <SheetDescription className="sr-only">
                 {t("nav.workspace")}

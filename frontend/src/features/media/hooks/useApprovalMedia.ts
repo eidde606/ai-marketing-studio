@@ -60,9 +60,7 @@ export function useApprovalMedia() {
       setCopiedScriptId(draft.id);
     } catch {
       setCopiedScriptId(null);
-      window.alert(
-        t("media.scriptCopyError"),
-      );
+      window.alert(t("media.scriptCopyError"));
     }
   }
 

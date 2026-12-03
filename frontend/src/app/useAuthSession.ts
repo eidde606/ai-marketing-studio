@@ -13,9 +13,7 @@ export function useAuthSession() {
     const { displayName: savedName, user } =
       await updateOwnDisplayName(displayName);
     setSession((current) =>
-      current && current.user.id === user.id
-        ? { ...current, user }
-        : current,
+      current && current.user.id === user.id ? { ...current, user } : current,
     );
     return savedName;
   }

@@ -27,9 +27,7 @@ const emptyForm: CampaignInput = {
 };
 
 type DiscardIntent =
-  | { type: "close" }
-  | { type: "new" }
-  | { type: "select"; campaignId: string };
+  { type: "close" } | { type: "new" } | { type: "select"; campaignId: string };
 
 export default function CampaignsPage({ businessId }: { businessId: string }) {
   const { t } = useLocalization();
@@ -64,15 +62,12 @@ export default function CampaignsPage({ businessId }: { businessId: string }) {
     : null;
   const hasUnsavedChanges = Boolean(
     form &&
-      (
-        form.name !== (editingCampaign?.name ?? emptyForm.name) ||
-        form.objective !==
-          (editingCampaign?.objective ?? emptyForm.objective) ||
-        form.status !== (editingCampaign?.status ?? emptyForm.status) ||
-        form.start_date !==
-          (editingCampaign?.start_date ?? emptyForm.start_date) ||
-        form.end_date !== (editingCampaign?.end_date ?? emptyForm.end_date)
-      ),
+    (form.name !== (editingCampaign?.name ?? emptyForm.name) ||
+      form.objective !== (editingCampaign?.objective ?? emptyForm.objective) ||
+      form.status !== (editingCampaign?.status ?? emptyForm.status) ||
+      form.start_date !==
+        (editingCampaign?.start_date ?? emptyForm.start_date) ||
+      form.end_date !== (editingCampaign?.end_date ?? emptyForm.end_date)),
   );
   const availableDrafts = drafts.filter(
     (draft) => !draft.deleted_at && !draft.campaign_id,
@@ -99,8 +94,7 @@ export default function CampaignsPage({ businessId }: { businessId: string }) {
         setSelectedId(items[0]?.id ?? null);
       })
       .catch(() => {
-        if (active)
-          setError(tRef.current("campaigns.loadError"));
+        if (active) setError(tRef.current("campaigns.loadError"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -252,10 +246,7 @@ export default function CampaignsPage({ businessId }: { businessId: string }) {
     }
     await perform(async () => {
       await deleteCampaign(target.businessId, target.campaignId);
-      if (
-        !mounted.current ||
-        businessIdRef.current !== target.businessId
-      ) {
+      if (!mounted.current || businessIdRef.current !== target.businessId) {
         return;
       }
       const remaining = campaigns.filter(
@@ -296,9 +287,7 @@ export default function CampaignsPage({ businessId }: { businessId: string }) {
   }
 
   if (!businessId)
-    return (
-      <section className="panel">{t("campaigns.noBusiness")}</section>
-    );
+    return <section className="panel">{t("campaigns.noBusiness")}</section>;
 
   return (
     <div className="campaign-workspace">
@@ -436,9 +425,7 @@ export default function CampaignsPage({ businessId }: { businessId: string }) {
         title={t("campaigns.discardTitle")}
         description={t("campaigns.discardDescription", {
           name:
-            form?.name.trim() ||
-            editingCampaign?.name ||
-            t("campaigns.new"),
+            form?.name.trim() || editingCampaign?.name || t("campaigns.new"),
         })}
         cancelLabel={t("common.cancel")}
         confirmLabel={t("campaigns.discardConfirm")}

@@ -185,7 +185,9 @@ describe("FacebookConnection", () => {
     expect(mocks.disconnectFacebookAccount).not.toHaveBeenCalled();
 
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "facebook.confirmDisconnect" }),
+      within(dialog).getByRole("button", {
+        name: "facebook.confirmDisconnect",
+      }),
     );
     await waitFor(() =>
       expect(mocks.disconnectFacebookAccount).toHaveBeenCalledTimes(1),
@@ -290,13 +292,13 @@ describe("FacebookConnection", () => {
     );
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "facebook.confirmDisconnect" }),
+      within(dialog).getByRole("button", {
+        name: "facebook.confirmDisconnect",
+      }),
     );
 
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
-    expect(
-      within(dialog).getByText("facebook.disconnectError"),
-    ).toBeTruthy();
+    expect(within(dialog).getByText("facebook.disconnectError")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 

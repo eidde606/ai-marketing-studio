@@ -117,7 +117,9 @@ describe("InstagramConnection", () => {
     vi.mocked(getInstagramConnection).mockResolvedValue(
       connection("connected_and_authorized"),
     );
-    const { container } = render(<InstagramConnection businessId="business-1" />);
+    const { container } = render(
+      <InstagramConnection businessId="business-1" />,
+    );
 
     await screen.findByRole("button", { name: "Reconnect Instagram" });
     const actions = container.querySelector(".social-connection-actions");
@@ -128,7 +130,9 @@ describe("InstagramConnection", () => {
       }),
     ).toBeTruthy();
     expect(
-      within(actions as HTMLElement).getByRole("button", { name: "Disconnect" }),
+      within(actions as HTMLElement).getByRole("button", {
+        name: "Disconnect",
+      }),
     ).toBeTruthy();
   });
 
@@ -145,9 +149,7 @@ describe("InstagramConnection", () => {
       name: "Disconnect Instagram account?",
     });
     expect(
-      within(dialog).getByText(
-        /@holacompravibes.*Hola Compra Vibes/,
-      ),
+      within(dialog).getByText(/@holacompravibes.*Hola Compra Vibes/),
     ).toBeTruthy();
     expect(disconnectInstagramConnection).not.toHaveBeenCalled();
     fireEvent.click(
@@ -174,9 +176,7 @@ describe("InstagramConnection", () => {
     render(<InstagramConnection businessId="business-1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Cancel" }),
-    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(disconnectInstagramConnection).not.toHaveBeenCalled();

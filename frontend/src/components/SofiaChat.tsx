@@ -79,9 +79,7 @@ export default function SofiaChat({
     tRef.current = t;
   }, [t]);
   const [messages, setMessages] = useState<SofiaMessage[]>([]);
-  const [message, setMessage] = useState(
-    initialMessage ?? draftMessage ?? "",
-  );
+  const [message, setMessage] = useState(initialMessage ?? draftMessage ?? "");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<
     SofiaConversationSummary[]
@@ -346,9 +344,7 @@ export default function SofiaChat({
         ) {
           setError(tRef.current("sofia.accessRequired"));
           setErrorAction("billing");
-        } else if (
-          err.detail === "conversation_instructions_missing"
-        ) {
+        } else if (err.detail === "conversation_instructions_missing") {
           setError(tRef.current("sofia.draftConversationMissing"));
           setErrorAction(null);
         } else if (err.detail === "context_too_large") {
@@ -378,16 +374,14 @@ export default function SofiaChat({
 
   const chatDisabled =
     loading || loadingHistory || switchingConversation || generatingDraft;
-  const quotaUsage =
-    quotaNotice?.overview?.usage?.sofia_requests;
-  const valeriaUsage =
-    quotaNotice?.overview?.usage?.leo_generations;
+  const quotaUsage = quotaNotice?.overview?.usage?.sofia_requests;
+  const valeriaUsage = quotaNotice?.overview?.usage?.leo_generations;
   const valeriaAvailable = Boolean(
     onContinueWithValeria &&
-      quotaNotice?.overview &&
-      ["trialing", "active"].includes(quotaNotice.overview.status) &&
-      valeriaUsage &&
-      valeriaUsage.limit > valeriaUsage.used,
+    quotaNotice?.overview &&
+    ["trialing", "active"].includes(quotaNotice.overview.status) &&
+    valeriaUsage &&
+    valeriaUsage.limit > valeriaUsage.used,
   );
 
   function quotaPeriodDescription(): string {

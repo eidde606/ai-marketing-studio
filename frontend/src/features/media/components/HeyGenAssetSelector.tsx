@@ -218,9 +218,7 @@ export function HeyGenAssetSelector({
         aria-expanded={open}
         onClick={toggleOpen}
       >
-        {open
-          ? t("heygen.closeAssets")
-          : t("heygen.exploreAssets")}
+        {open ? t("heygen.closeAssets") : t("heygen.exploreAssets")}
       </button>
 
       {open && (
@@ -267,15 +265,15 @@ export function HeyGenAssetSelector({
             >
               {avatarTypes.map((value) => (
                 <option key={value || "all"} value={value}>
-                  {value ? t(avatarTypeKeys[value]) : t("heygen.avatarType.all")}
+                  {value
+                    ? t(avatarTypeKeys[value])
+                    : t("heygen.avatarType.all")}
                 </option>
               ))}
             </select>
           </div>
 
-          {avatarLoading && (
-            <p role="status">{t("heygen.loadingAvatars")}</p>
-          )}
+          {avatarLoading && <p role="status">{t("heygen.loadingAvatars")}</p>}
           {avatarError && (
             <div className="heygen-asset-error">
               <p role="alert">{avatarError}</p>
@@ -466,11 +464,7 @@ export function HeyGenAssetSelector({
             </select>
           </div>
 
-          {onSelection && !valid && (
-            <p>
-              {t("heygen.selectActiveAssets")}
-            </p>
-          )}
+          {onSelection && !valid && <p>{t("heygen.selectActiveAssets")}</p>}
           {selectedVoice && (
             <div role="status">
               {t("heygen.selectedVoiceLabel", {

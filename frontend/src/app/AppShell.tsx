@@ -8,10 +8,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
-import Sidebar, {
-  getSectionLabel,
-  type Section,
-} from "../components/Sidebar";
+import Sidebar, { type Section } from "../components/Sidebar";
+import { getSectionLabel } from "../components/sidebarLabels";
 import type { Business } from "../services/businessesApi";
 import { useLocalization } from "./useLocalization";
 import LegalFooter from "../features/legal/LegalFooter";
@@ -49,12 +47,8 @@ export default function AppShell({
   userEmail,
   children,
 }: Props) {
-  const {
-    locale,
-    setInterfaceLanguage,
-    preferenceError,
-    t,
-  } = useLocalization();
+  const { locale, setInterfaceLanguage, preferenceError, t } =
+    useLocalization();
   const accountName = userDisplayName || t("shell.myAccount");
   return (
     <div className="app-shell">

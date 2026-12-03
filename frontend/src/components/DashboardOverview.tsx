@@ -79,18 +79,18 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
     unavailableCount: number;
   } | null>(null);
   const currentCampaignResult =
-    campaignResult?.businessId === selectedBusinessId
-      ? campaignResult
-      : null;
+    campaignResult?.businessId === selectedBusinessId ? campaignResult : null;
   const campaigns = currentCampaignResult?.campaigns ?? [];
-  const campaignsLoading = Boolean(selectedBusinessId) && !currentCampaignResult;
+  const campaignsLoading =
+    Boolean(selectedBusinessId) && !currentCampaignResult;
   const campaignsError = currentCampaignResult?.error ?? null;
 
   useEffect(() => {
     let active = true;
-    if (!selectedBusinessId) return () => {
-      active = false;
-    };
+    if (!selectedBusinessId)
+      return () => {
+        active = false;
+      };
 
     void getCampaigns(selectedBusinessId)
       .then((items) => {
@@ -140,9 +140,10 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    if (!shouldLoadReach) return () => {
-      cancelled = true;
-    };
+    if (!shouldLoadReach)
+      return () => {
+        cancelled = true;
+      };
 
     void Promise.allSettled(
       publishedFacebookDrafts.map((draft) => getFacebookReach(draft.id)),
@@ -212,16 +213,16 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
           <ArrowRight size={16} aria-hidden="true" />
         </button>
         {generationError && (
-          <p className="dashboard-message dashboard-message--error" role="alert">
+          <p
+            className="dashboard-message dashboard-message--error"
+            role="alert"
+          >
             {generationError}
           </p>
         )}
       </section>
 
-      <section
-        className="workflow-steps"
-        aria-label={t("dashboard.workflow")}
-      >
+      <section className="workflow-steps" aria-label={t("dashboard.workflow")}>
         {[
           [t("dashboard.stepCreate"), t("nav.content"), "Contenido"],
           [t("dashboard.stepReview"), t("nav.approvals"), "Aprobaciones"],
@@ -240,7 +241,11 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
               <small>{hint}</small>
             </span>
             {index < 3 && (
-              <ArrowRight className="workflow-step__arrow" size={16} aria-hidden="true" />
+              <ArrowRight
+                className="workflow-step__arrow"
+                size={16}
+                aria-hidden="true"
+              />
             )}
           </button>
         ))}
@@ -266,9 +271,7 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
           <span className="dashboard-kpi__icon dashboard-kpi__icon--blue">
             <FilePlus2 size={18} aria-hidden="true" />
           </span>
-          <span className="dashboard-kpi__label">
-            {t("dashboard.library")}
-          </span>
+          <span className="dashboard-kpi__label">{t("dashboard.library")}</span>
           <strong>{loadingDrafts || loadError ? "—" : drafts.length}</strong>
           <small>{loadError ?? t("dashboard.draftsHistory")}</small>
         </article>
@@ -282,7 +285,11 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
           <strong>{loadingDrafts || loadError ? "—" : pendingCount}</strong>
           <small>
             {loadError ??
-              t(canApprove ? "dashboard.awaitingApproval" : "dashboard.awaitingAdmin")}
+              t(
+                canApprove
+                  ? "dashboard.awaitingApproval"
+                  : "dashboard.awaitingAdmin",
+              )}
           </small>
         </article>
         <article className="dashboard-kpi">
@@ -341,7 +348,9 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
                 <div className="dashboard-campaign" key={campaign.id}>
                   <div className="dashboard-campaign__top">
                     <strong>{campaign.name}</strong>
-                    <span className={`status-pill status-pill--${campaign.status}`}>
+                    <span
+                      className={`status-pill status-pill--${campaign.status}`}
+                    >
                       {campaign.status === "active"
                         ? t("dashboard.campaignStatus.active")
                         : campaign.status === "paused"
@@ -369,10 +378,16 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
             </div>
           ) : (
             <div className="workspace-empty">
-              <span className="workspace-empty__icon"><Megaphone size={20} /></span>
+              <span className="workspace-empty__icon">
+                <Megaphone size={20} />
+              </span>
               <strong>{t("dashboard.firstCampaign")}</strong>
               <p>{t("dashboard.campaignHelp")}</p>
-              <button type="button" className="quiet-link" onClick={() => setActiveSection("Campañas")}>
+              <button
+                type="button"
+                className="quiet-link"
+                onClick={() => setActiveSection("Campañas")}
+              >
                 {t("dashboard.createCampaign")}{" "}
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
@@ -488,9 +503,7 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
               {recentPosts.map((draft) => (
                 <article className="dashboard-publication" key={draft.id}>
                   <span className="dashboard-publication__platform">
-                    {draft.facebook_publish_status === "published"
-                      ? "f"
-                      : "♪"}
+                    {draft.facebook_publish_status === "published" ? "f" : "♪"}
                   </span>
                   <div>
                     <strong>{draft.title}</strong>
@@ -510,9 +523,7 @@ const DashboardOverview: FC<DashboardOverviewProps> = ({
             </div>
           ) : (
             <div className="workspace-empty workspace-empty--compact">
-              <p>
-                {t("dashboard.noPublications")}
-              </p>
+              <p>{t("dashboard.noPublications")}</p>
             </div>
           )}
         </article>

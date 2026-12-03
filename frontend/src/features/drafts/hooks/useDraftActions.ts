@@ -164,12 +164,7 @@ export function useDraftActions(
       imageLocks.current.has(id)
     )
       return;
-    if (
-      !window.confirm(
-        t("draft.deleteConfirm"),
-      )
-    )
-      return;
+    if (!window.confirm(t("draft.deleteConfirm"))) return;
     deleteLocks.current.add(id);
     setDeletingIds((current) => [...current, id]);
     setBusyDraftIds((current) => [...current, id]);
@@ -181,9 +176,7 @@ export function useDraftActions(
       if (editingId === id) setEditingId(null);
     } catch {
       if (!isCurrentBusiness()) return;
-      setApprovalError(
-        tRef.current("draft.deleteError"),
-      );
+      setApprovalError(tRef.current("draft.deleteError"));
     } finally {
       deleteLocks.current.delete(id);
       setDeletingIds((current) => current.filter((value) => value !== id));
@@ -197,12 +190,7 @@ export function useDraftActions(
       imageLocks.current.has(id)
     )
       return;
-    if (
-      !window.confirm(
-        t("draft.rejectConfirm"),
-      )
-    )
-      return;
+    if (!window.confirm(t("draft.rejectConfirm"))) return;
     setBusyDraftIds((current) => [...current, id]);
     setApprovalError(null);
     try {

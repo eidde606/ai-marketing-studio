@@ -149,16 +149,14 @@ it("rejects foreign draft responses and unauthenticated requests", async () => {
 });
 
 it("explains an allowance denial without retrying the paid request", async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          detail: "The business AI video generation allowance is exhausted",
-        }),
-        { status: 429 },
-      ),
-    );
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        detail: "The business AI video generation allowance is exhausted",
+      }),
+      { status: 429 },
+    ),
+  );
   vi.stubGlobal("fetch", fetchMock);
   await expect(
     submitGeneration("business/1", "draft/1", {

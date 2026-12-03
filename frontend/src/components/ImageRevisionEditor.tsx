@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 import {
   acceptImageRevision,
@@ -9,7 +8,7 @@ import {
   rejectImageRevision,
   type Draft,
   type ImageRevision,
-} from '../services/draftsApi';
+} from "../services/draftsApi";
 
 type Props = {
   draft: Draft;
@@ -17,17 +16,14 @@ type Props = {
 };
 
 const suggestions = [
-  'Mejorar iluminación',
-  'Cambiar el fondo',
-  'Estilo más profesional',
+  "Mejorar iluminación",
+  "Cambiar el fondo",
+  "Estilo más profesional",
 ];
 
-export default function ImageRevisionEditor({
-  draft,
-  onAccepted,
-}: Props) {
+export default function ImageRevisionEditor({ draft, onAccepted }: Props) {
   const [open, setOpen] = useState(false);
-  const [instructions, setInstructions] = useState('');
+  const [instructions, setInstructions] = useState("");
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [revision, setRevision] = useState<ImageRevision | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,8 +33,8 @@ export default function ImageRevisionEditor({
 
   const actionLock = useRef(false);
 
-  const ready = revision?.status === 'ready';
-  const generatingOnServer = revision?.status === 'generating';
+  const ready = revision?.status === "ready";
+  const generatingOnServer = revision?.status === "generating";
   const busy = loading || generating || deciding;
 
   useEffect(() => {
@@ -61,19 +57,15 @@ export default function ImageRevisionEditor({
         setOriginalUrl(original.image_url);
 
         const current = revisions.find(
-          (item) =>
-            item.status === 'ready' ||
-            item.status === 'generating',
+          (item) => item.status === "ready" || item.status === "generating",
         );
 
         setRevision(current || null);
       } catch (err) {
-        console.error('Image editor loading failed:', err);
+        console.error("Image editor loading failed:", err);
 
         if (active) {
-          setError(
-            'No se pudo cargar el editor. Inténtalo nuevamente.',
-          );
+          setError("No se pudo cargar el editor. Inténtalo nuevamente.");
         }
       } finally {
         if (active) setLoading(false);
@@ -93,7 +85,7 @@ export default function ImageRevisionEditor({
 
       return [existing, value]
         .filter(Boolean)
-        .join(existing ? '. ' : '')
+        .join(existing ? ". " : "")
         .slice(0, 1000);
     });
   }
@@ -102,8 +94,8 @@ export default function ImageRevisionEditor({
     if (
       actionLock.current ||
       busy ||
-      revision?.status === 'ready' ||
-      revision?.status === 'generating'
+      revision?.status === "ready" ||
+      revision?.status === "generating"
     ) {
       return;
     }
@@ -111,13 +103,13 @@ export default function ImageRevisionEditor({
     const text = instructions.trim();
 
     if (!text) {
-      setError('Escribe qué cambios deseas realizar.');
+      setError("Escribe qué cambios deseas realizar.");
       return;
     }
 
     if (
       !window.confirm(
-        '¿Generar una nueva versión con IA? Esta operación puede generar un cargo adicional en la API de OpenAI. La imagen original se conservará.',
+        "¿Generar una nueva versión con IA? Esta operación puede generar un cargo adicional en la API de OpenAI. La imagen original se conservará.",
       )
     ) {
       return;
@@ -128,14 +120,11 @@ export default function ImageRevisionEditor({
     setError(null);
 
     try {
-      const result = await createImageRevision(
-        draft.id,
-        text,
-      );
+      const result = await createImageRevision(draft.id, text);
 
       setRevision(result);
     } catch (err) {
-      console.error('Image revision failed:', err);
+      console.error("Image revision failed:", err);
 
       // A network error does not necessarily mean the
       // paid generation failed. Check the server first.
@@ -143,26 +132,24 @@ export default function ImageRevisionEditor({
         const revisions = await getImageRevisions(draft.id);
 
         const activeRevision = revisions.find(
-          (item) =>
-            item.status === 'ready' ||
-            item.status === 'generating',
+          (item) => item.status === "ready" || item.status === "generating",
         );
 
         if (activeRevision) {
           setRevision(activeRevision);
           setError(
-            activeRevision.status === 'generating'
-              ? 'La generación sigue en proceso. Espera antes de solicitar otra.'
+            activeRevision.status === "generating"
+              ? "La generación sigue en proceso. Espera antes de solicitar otra."
               : null,
           );
         } else {
           setError(
-            'No se pudo confirmar el resultado. Verifica el historial antes de intentar otra generación.',
+            "No se pudo confirmar el resultado. Verifica el historial antes de intentar otra generación.",
           );
         }
       } catch {
         setError(
-          'No se pudo verificar el resultado. No vuelvas a generar hasta comprobar el estado en el servidor.',
+          "No se pudo verificar el resultado. No vuelvas a generar hasta comprobar el estado en el servidor.",
         );
       }
     } finally {
@@ -176,14 +163,14 @@ export default function ImageRevisionEditor({
       actionLock.current ||
       busy ||
       !revision ||
-      revision.status !== 'ready'
+      revision.status !== "ready"
     ) {
       return;
     }
 
     if (
       !window.confirm(
-        '¿Aceptar esta nueva imagen? Se utilizará en la publicación. La imagen anterior seguirá guardada.',
+        "¿Aceptar esta nueva imagen? Se utilizará en la publicación. La imagen anterior seguirá guardada.",
       )
     ) {
       return;
@@ -194,13 +181,10 @@ export default function ImageRevisionEditor({
     setError(null);
 
     try {
-      const result = await acceptImageRevision(
-        draft.id,
-        revision.id,
-      );
+      const result = await acceptImageRevision(draft.id, revision.id);
 
       setRevision((current) =>
-        current ? { ...current, status: 'accepted' } : null,
+        current ? { ...current, status: "accepted" } : null,
       );
 
       if (result.image_url) {
@@ -208,12 +192,12 @@ export default function ImageRevisionEditor({
         await onAccepted(result.image_url);
       }
 
-      setInstructions('');
+      setInstructions("");
     } catch (err) {
-      console.error('Accepting image revision failed:', err);
+      console.error("Accepting image revision failed:", err);
 
       setError(
-        'No se pudo confirmar la aceptación. Actualiza la página para verificar el resultado.',
+        "No se pudo confirmar la aceptación. Actualiza la página para verificar el resultado.",
       );
     } finally {
       actionLock.current = false;
@@ -226,7 +210,7 @@ export default function ImageRevisionEditor({
       actionLock.current ||
       busy ||
       !revision ||
-      revision.status !== 'ready'
+      revision.status !== "ready"
     ) {
       return;
     }
@@ -236,19 +220,14 @@ export default function ImageRevisionEditor({
     setError(null);
 
     try {
-      await rejectImageRevision(
-        draft.id,
-        revision.id,
-      );
+      await rejectImageRevision(draft.id, revision.id);
 
       setRevision(null);
-      setInstructions('');
+      setInstructions("");
     } catch (err) {
-      console.error('Rejecting image revision failed:', err);
+      console.error("Rejecting image revision failed:", err);
 
-      setError(
-        'No se pudo descartar la versión. Inténtalo nuevamente.',
-      );
+      setError("No se pudo descartar la versión. Inténtalo nuevamente.");
     } finally {
       actionLock.current = false;
       setDeciding(false);
@@ -265,22 +244,20 @@ export default function ImageRevisionEditor({
       const revisions = await getImageRevisions(draft.id);
 
       const activeRevision = revisions.find(
-        (item) =>
-          item.status === 'ready' ||
-          item.status === 'generating',
+        (item) => item.status === "ready" || item.status === "generating",
       );
 
       setRevision(activeRevision || null);
     } catch {
-      setError('No se pudo actualizar el estado de la imagen.');
+      setError("No se pudo actualizar el estado de la imagen.");
     } finally {
       setLoading(false);
     }
   }
 
   if (
-    draft.status !== 'pending' ||
-    draft.image_status !== 'completed' ||
+    draft.status !== "pending" ||
+    draft.image_status !== "completed" ||
     !draft.image_url
   ) {
     return null;
@@ -296,25 +273,20 @@ export default function ImageRevisionEditor({
         aria-controls={`ai-editor-content-${draft.id}`}
       >
         <span>✦ Editar imagen con IA</span>
-        <span aria-hidden="true">{open ? '−' : '+'}</span>
+        <span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
 
       {open && (
-        <div
-          id={`ai-editor-content-${draft.id}`}
-          className="ai-editor-content"
-        >
+        <div id={`ai-editor-content-${draft.id}`} className="ai-editor-content">
           <p>
-            Describe en español cómo quieres mejorar la imagen.
-            La original se conservará hasta que apruebes los cambios.
+            Describe en español cómo quieres mejorar la imagen. La original se
+            conservará hasta que apruebes los cambios.
           </p>
 
-          {loading && (
-            <p role="status">Cargando imágenes...</p>
-          )}
+          {loading && <p role="status">Cargando imágenes...</p>}
 
           {error && (
-            <p role="alert" style={{ color: '#b91c1c' }}>
+            <p role="alert" style={{ color: "#b91c1c" }}>
               {error}
             </p>
           )}
@@ -322,11 +294,11 @@ export default function ImageRevisionEditor({
           {ready && revision?.image_url && (
             <div
               style={{
-                display: 'grid',
+                display: "grid",
                 gridTemplateColumns:
-                  'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-                gap: '1rem',
-                margin: '1rem 0',
+                  "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+                gap: "1rem",
+                margin: "1rem 0",
               }}
             >
               <div>
@@ -336,9 +308,9 @@ export default function ImageRevisionEditor({
                     src={originalUrl}
                     alt="Imagen original"
                     style={{
-                      width: '100%',
-                      borderRadius: '12px',
-                      marginTop: '0.5rem',
+                      width: "100%",
+                      borderRadius: "12px",
+                      marginTop: "0.5rem",
                     }}
                   />
                 )}
@@ -350,9 +322,9 @@ export default function ImageRevisionEditor({
                   src={revision.image_url}
                   alt="Imagen editada por IA"
                   style={{
-                    width: '100%',
-                    borderRadius: '12px',
-                    marginTop: '0.5rem',
+                    width: "100%",
+                    borderRadius: "12px",
+                    marginTop: "0.5rem",
                   }}
                 />
               </div>
@@ -367,9 +339,7 @@ export default function ImageRevisionEditor({
                 disabled={busy}
                 onClick={() => void handleAccept()}
               >
-                {deciding
-                  ? 'Procesando...'
-                  : '✓ Aceptar nueva versión'}
+                {deciding ? "Procesando..." : "✓ Aceptar nueva versión"}
               </button>
 
               <button
@@ -386,8 +356,8 @@ export default function ImageRevisionEditor({
           {generatingOnServer && (
             <div role="status">
               <p>
-                La nueva imagen se está generando.
-                No solicites otra generación todavía.
+                La nueva imagen se está generando. No solicites otra generación
+                todavía.
               </p>
               <button
                 type="button"
@@ -409,9 +379,7 @@ export default function ImageRevisionEditor({
               <textarea
                 id={`image-instructions-${draft.id}`}
                 value={instructions}
-                onChange={(event) =>
-                  setInstructions(event.target.value)
-                }
+                onChange={(event) => setInstructions(event.target.value)}
                 placeholder="Ejemplo: Haz que el plato se vea más grande, cambia el fondo y mejora la iluminación."
                 rows={4}
                 maxLength={1000}
@@ -438,14 +406,13 @@ export default function ImageRevisionEditor({
                 onClick={() => void handleGenerate()}
               >
                 {generating
-                  ? 'Generando nueva versión...'
-                  : '✦ Generar nueva versión'}
+                  ? "Generando nueva versión..."
+                  : "✦ Generar nueva versión"}
               </button>
 
               <small>
-                La edición utiliza la API de OpenAI y puede
-                generar un cargo adicional. Se solicitará
-                confirmación antes de continuar.
+                La edición utiliza la API de OpenAI y puede generar un cargo
+                adicional. Se solicitará confirmación antes de continuar.
               </small>
             </>
           )}

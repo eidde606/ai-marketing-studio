@@ -98,19 +98,13 @@ export function HeyGenGenerationPanel({
       const result = await fetchVideoPreview(draft.id);
       if (active.current) setPreview(result.video_url);
     } catch {
-      if (active.current)
-        setPreviewError(
-          t("heygen.previewError"),
-        );
+      if (active.current) setPreviewError(t("heygen.previewError"));
     } finally {
       if (active.current) setPreviewBusy(false);
     }
   }
   return (
-    <section
-      className="heygen-editor"
-      aria-label={t("heygen.ariaLabel")}
-    >
+    <section className="heygen-editor" aria-label={t("heygen.ariaLabel")}>
       <header className="heygen-editor-header">
         <h3>{t("heygen.title")}</h3>
         <p>{t("heygen.configure")}</p>
@@ -157,14 +151,10 @@ export function HeyGenGenerationPanel({
                 rows={8}
                 onChange={(event) => setScript(event.target.value)}
               />
-              <small id={`${scriptId}-help`}>
-                {t("heygen.scriptHelp")}
-              </small>
+              <small id={`${scriptId}-help`}>{t("heygen.scriptHelp")}</small>
             </div>
           </fieldset>
-          <p className="heygen-generation-notice">
-            {t("heygen.formatNotice")}
-          </p>
+          <p className="heygen-generation-notice">{t("heygen.formatNotice")}</p>
           <button
             className="primary-button"
             type="button"
@@ -205,18 +195,14 @@ export function HeyGenGenerationPanel({
               className="heygen-video-preview"
               onError={() => {
                 setPreview(null);
-                setPreviewError(
-                  t("heygen.previewExpired"),
-                );
+                setPreviewError(t("heygen.previewExpired"));
               }}
             />
           )}
           {previewError && <p role="alert">{previewError}</p>}
         </>
       )}
-      <p className="heygen-approval-notice">
-        {t("heygen.noAutoAction")}
-      </p>
+      <p className="heygen-approval-notice">{t("heygen.noAutoAction")}</p>
     </section>
   );
 }

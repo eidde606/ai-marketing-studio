@@ -17,16 +17,19 @@ type Props = {
 
 type ContentFilter = "all" | "pending" | "approved" | "published" | "rejected";
 
-function draftStatus(
-  draft: Draft,
-): { status: Exclude<ContentFilter, "all">; tone: string } {
+function draftStatus(draft: Draft): {
+  status: Exclude<ContentFilter, "all">;
+  tone: string;
+} {
   if (
     draft.facebook_publish_status === "published" ||
     draft.tiktok_publish_status === "published"
   )
     return { status: "published", tone: "published" };
-  if (draft.status === "approved") return { status: "approved", tone: "approved" };
-  if (draft.status === "rejected") return { status: "rejected", tone: "rejected" };
+  if (draft.status === "approved")
+    return { status: "approved", tone: "approved" };
+  if (draft.status === "rejected")
+    return { status: "rejected", tone: "rejected" };
   return { status: "pending", tone: "pending" };
 }
 
@@ -152,9 +155,7 @@ export default function ContentPage({ drafts, loading, error }: Props) {
           <span>{t("content.statusFilter")}</span>
           <select
             value={filter}
-            onChange={(event) =>
-              setFilter(event.target.value as ContentFilter)
-            }
+            onChange={(event) => setFilter(event.target.value as ContentFilter)}
           >
             {(
               [
@@ -175,7 +176,9 @@ export default function ContentPage({ drafts, loading, error }: Props) {
 
       {filteredDrafts.length === 0 ? (
         <section className="content-empty">
-          <span className="content-empty__icon"><Image size={22} aria-hidden="true" /></span>
+          <span className="content-empty__icon">
+            <Image size={22} aria-hidden="true" />
+          </span>
           <h3>
             {t(
               availableDrafts.length
@@ -242,7 +245,9 @@ export default function ContentPage({ drafts, loading, error }: Props) {
                 <div className="content-library-card__body">
                   <div className="content-library-card__meta">
                     <span>{draft.platform}</span>
-                    <span className={`content-state content-state--${state.tone}`}>
+                    <span
+                      className={`content-state content-state--${state.tone}`}
+                    >
                       {t(
                         `content.statusLabel.${state.status}` as
                           | "content.statusLabel.published"
@@ -253,7 +258,9 @@ export default function ContentPage({ drafts, loading, error }: Props) {
                     </span>
                   </div>
                   <h3>{draft.title}</h3>
-                  <p className="content-library-card__caption">{draft.caption}</p>
+                  <p className="content-library-card__caption">
+                    {draft.caption}
+                  </p>
                   <div className="content-library-card__footer">
                     <span>
                       {draft.source === "ai"
@@ -306,8 +313,16 @@ export default function ContentPage({ drafts, loading, error }: Props) {
           })}
         </div>
       )}
-      {previewError && <p className="workspace-message--error" role="alert">{previewError}</p>}
-      {analyticsError && <p className="workspace-message--error" role="alert">{analyticsError}</p>}
+      {previewError && (
+        <p className="workspace-message--error" role="alert">
+          {previewError}
+        </p>
+      )}
+      {analyticsError && (
+        <p className="workspace-message--error" role="alert">
+          {analyticsError}
+        </p>
+      )}
     </div>
   );
 }

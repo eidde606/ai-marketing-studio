@@ -14,7 +14,8 @@ import InstagramConnection from "./components/InstagramConnection";
 import SettingsPage from "./components/SettingsPage";
 import OnboardingWizard from "./components/OnboardingWizard";
 import ProductTutorial from "./components/ProductTutorial";
-import { getSectionLabel, type Section } from "./components/Sidebar";
+import type { Section } from "./components/Sidebar";
+import { getSectionLabel } from "./components/sidebarLabels";
 import {
   updateBusiness,
   type Business,

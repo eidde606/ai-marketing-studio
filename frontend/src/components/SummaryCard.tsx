@@ -1,5 +1,4 @@
-
-import type { FC } from 'react';
+import type { FC } from "react";
 
 type SummaryCardProps = {
   icon: string;
@@ -27,4 +26,3 @@ const SummaryCard: FC<SummaryCardProps> = ({
 );
 
 export default SummaryCard;
-  

@@ -95,20 +95,14 @@ export function useHeyGenGeneration(
         submitted.current.has(scopeKey)
       )
         return;
-      if (
-        !window.confirm(
-          t("heygen.confirmPaid"),
-        )
-      )
-        return;
+      if (!window.confirm(t("heygen.confirmPaid"))) return;
     }
     if (!operations.acquireHeyGenLock(id, owner.current)) {
       setStates((current) => ({
         ...current,
         [scopeKey]: {
           ...(current[scopeKey] ?? empty),
-          error:
-            t("heygen.busyOtherOperation"),
+          error: t("heygen.busyOtherOperation"),
         },
       }));
       return;
@@ -130,7 +124,10 @@ export function useHeyGenGeneration(
     try {
       const job =
         action === "submit"
-          ? await submitGeneration(businessId, id, { ...payload!, confirmed_paid_generation: true })
+          ? await submitGeneration(businessId, id, {
+              ...payload!,
+              confirmed_paid_generation: true,
+            })
           : action === "reconcile"
             ? await reconcileGeneration(businessId, id)
             : await getGeneration(businessId, id);

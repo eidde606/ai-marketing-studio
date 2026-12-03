@@ -79,14 +79,10 @@ function safeErrorDetail(value: unknown): SofiaApiErrorDetail {
   return errorDetails.get(value) ?? null;
 }
 
-async function parseSofiaApiError(
-  response: Response,
-): Promise<SofiaApiError> {
+async function parseSofiaApiError(response: Response): Promise<SofiaApiError> {
   const payload: unknown = await response.json().catch(() => null);
   const rawDetail =
-    typeof payload === "object" &&
-    payload !== null &&
-    "detail" in payload
+    typeof payload === "object" && payload !== null && "detail" in payload
       ? payload.detail
       : null;
 
@@ -178,7 +174,9 @@ export async function getLatestSofiaConversation(
   );
 
   if (!response.ok) {
-    throw new Error(`Failed to load Sebastián's conversation: ${response.status}`);
+    throw new Error(
+      `Failed to load Sebastián's conversation: ${response.status}`,
+    );
   }
 
   return (await response.json()) as SofiaConversation | null;

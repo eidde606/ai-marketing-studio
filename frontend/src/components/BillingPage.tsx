@@ -45,8 +45,8 @@ export default function BillingPage({ businessId, membershipRole }: Props) {
   const [action, setAction] = useState<"checkout" | "portal" | null>(null);
   const [actionError, setActionError] = useState(false);
   const [reload, setReload] = useState(0);
-  const [billingReturn] = useState(
-    () => new URLSearchParams(window.location.search).get("billing"),
+  const [billingReturn] = useState(() =>
+    new URLSearchParams(window.location.search).get("billing"),
   );
   const checkoutReturned = billingReturn === "success";
   const portalReturned = billingReturn === "returned";
@@ -260,9 +260,7 @@ export default function BillingPage({ businessId, membershipRole }: Props) {
           {overview.checkout_available && manageAllowed && (
             <aside className="billing-refund-disclosure" role="note">
               <p>{t("billing.noRefundCheckout")}</p>
-              <a href="/subscriptions">
-                {t("billing.subscriptionPolicy")}
-              </a>
+              <a href="/subscriptions">{t("billing.subscriptionPolicy")}</a>
             </aside>
           )}
           {overview.usage && (

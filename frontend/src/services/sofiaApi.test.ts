@@ -87,7 +87,8 @@ describe("sendMessageToSofia", () => {
       vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
-            detail: "private conversation text and internal database diagnostics",
+            detail:
+              "private conversation text and internal database diagnostics",
           }),
           {
             status: 400,

@@ -345,6 +345,14 @@ publishing calls. The explicit database URL prevents loading a remote database U
 from `.env`. From `frontend`, run `npm run build` for the production TypeScript/Vite
 build.
 
+### Python code quality
+
+The backend currently has no active Python formatter, linter, or static type
+checker; `alembic.ini` contains only commented hook examples. For AMS-003,
+establish Ruff as the formatter and linter in `pyproject.toml`, agree on its rule
+set, and add `ruff check` and `ruff format --check` to CI. Assess a Python type
+checker separately rather than introducing one as part of this cleanup.
+
 ### PostgreSQL integration tests
 
 The PostgreSQL-specific tests are opt-in. Their fixture creates a new PostgreSQL

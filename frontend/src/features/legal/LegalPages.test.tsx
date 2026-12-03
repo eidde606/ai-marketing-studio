@@ -38,14 +38,21 @@ describe("public legal pages", () => {
     ["/terms", "Terms of Service"],
     ["/subscriptions", "Subscription & Cancellation Policy"],
     ["/data-deletion", "Account & Data Deletion"],
-  ])("renders %s without requiring application authentication", (path, title) => {
-    renderPublicPage(path);
+  ])(
+    "renders %s without requiring application authentication",
+    (path, title) => {
+      renderPublicPage(path);
 
-    expect(screen.getByRole("heading", { name: title })).toBeTruthy();
-    expect(screen.getByText("Draft — not yet effective")).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Legal and support" })).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Contact" }).length).toBeGreaterThan(0);
-  });
+      expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+      expect(screen.getByText("Draft — not yet effective")).toBeTruthy();
+      expect(
+        screen.getByRole("navigation", { name: "Legal and support" }),
+      ).toBeTruthy();
+      expect(
+        screen.getAllByRole("link", { name: "Contact" }).length,
+      ).toBeGreaterThan(0);
+    },
+  );
 
   it("uses the shared language preference and shows Spanish content", async () => {
     renderPublicPage("/privacy");
@@ -63,18 +70,16 @@ describe("public legal pages", () => {
   it("explains manual deletion review and exposes the Meta instructions URL", () => {
     renderPublicPage("/data-deletion");
 
-    expect(
-      screen.getByText(/Requests are handled manually/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Requests are handled manually/)).toBeTruthy();
     expect(
       screen.getByText(/verify authority and consider their access/),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        /https:\/\/studio\.nazborttech\.com\/data-deletion/,
-      ),
+      screen.getByText(/https:\/\/studio\.nazborttech\.com\/data-deletion/),
     ).toBeTruthy();
-    expect(screen.getByText(/No automated Meta deletion callback/)).toBeTruthy();
+    expect(
+      screen.getByText(/No automated Meta deletion callback/),
+    ).toBeTruthy();
   });
 
   it("submits all required support fields and reports delivery success", async () => {

@@ -76,9 +76,7 @@ const remainingCampaign: Campaign = {
 
 async function openDeletionForm() {
   render(<CampaignsPage businessId="business-1" />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Edit campaign" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit campaign" }));
   return screen.getByRole("button", { name: "Delete campaign" });
 }
 
@@ -112,9 +110,7 @@ describe("CampaignsPage campaign management", () => {
     const deleteButton = await openDeletionForm();
     expect(deleteButton.classList.contains("outline-button")).toBe(true);
     expect(deleteButton.classList.contains("danger-button")).toBe(false);
-    expect(
-      screen.getByRole("button", { name: "Save campaign" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save campaign" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
   });
 
@@ -128,9 +124,7 @@ describe("CampaignsPage campaign management", () => {
     expect(campaignApi.deleteCampaign).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(
-      screen.getByRole("heading", { name: "Edit campaign" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Edit campaign" })).toBeTruthy();
     expect(
       screen.getByText("Campaña de verano", { selector: "strong" }),
     ).toBeTruthy();
@@ -165,9 +159,7 @@ describe("CampaignsPage campaign management", () => {
     expect(
       screen.queryByText(campaign.name, { selector: "strong" }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Edit campaign" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Edit campaign" })).toBeNull();
     expect(
       screen.getByRole("heading", { name: remainingCampaign.name }),
     ).toBeTruthy();
@@ -195,9 +187,7 @@ describe("CampaignsPage campaign management", () => {
       "Campaign deleted",
     );
     expect(screen.queryByRole("heading", { name: campaign.name })).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Edit campaign" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Edit campaign" })).toBeNull();
     expect(campaignApi.deleteCampaign).toHaveBeenCalledTimes(1);
     expect(campaignApi.deleteCampaign).toHaveBeenCalledWith(
       "business-1",
@@ -226,7 +216,9 @@ describe("CampaignsPage campaign management", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("heading", { name: "Edit campaign" })).toBeTruthy();
-    expect(screen.getByText(campaign.name, { selector: "strong" })).toBeTruthy();
+    expect(
+      screen.getByText(campaign.name, { selector: "strong" }),
+    ).toBeTruthy();
     expect((screen.getByLabelText("Name *") as HTMLInputElement).value).toBe(
       campaign.name,
     );
@@ -427,9 +419,7 @@ describe("CampaignsPage campaign management", () => {
     fireEvent.change(screen.getByLabelText("Name *"), {
       target: { value: "Unsaved campaign name" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Campaña de otoño/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Campaña de otoño/ }));
 
     const dialog = await screen.findByRole("dialog", {
       name: "Discard unsaved changes?",
@@ -582,9 +572,7 @@ describe("CampaignsPage campaign management", () => {
     await act(async () => {
       finishRefresh([refreshedCampaign]);
     });
-    expect(
-      screen.getByRole("heading", { name: campaign.name }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: campaign.name })).toBeTruthy();
     expect(screen.getByText("Objetivo actualizado")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
   });
