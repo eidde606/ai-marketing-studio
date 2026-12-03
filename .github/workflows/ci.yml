@@ -139,6 +139,9 @@ jobs:
 
       - name: Run frontend unit tests
         run: npm test -- --no-file-parallelism
+        env:
+          VITE_SUPABASE_URL: https://supabase-ci.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_test_only
 
       - name: Build production frontend
         run: npm run build

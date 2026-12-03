@@ -36,6 +36,7 @@ def test_non_development_keeps_dotenv_loading(tmp_path, monkeypatch):
 
 def test_development_launcher_discards_inherited_production_configuration(tmp_path):
     helper = Path(__file__).resolve().parents[1] / "dev_environment.sh"
+    assert helper.is_file(), f"Development environment helper is missing: {helper}"
     env_file = tmp_path / ".env.development.local"
     env_file.write_text(
         "DATABASE_URL=postgresql+psycopg://dev@localhost/ai_marketing_studio_dev\n"
@@ -55,12 +56,16 @@ def test_development_launcher_discards_inherited_production_configuration(tmp_pa
         "'TIKTOK_FRONTEND_REDIRECT_URL', 'TIKTOK_DIRECT_PUBLISHING_ENABLED', "
         "'HEYGEN_API_KEY', "
         "'HEYGEN_WEBHOOK_SECRET', 'HEYGEN_BUSINESS_ALLOWANCES', "
+        "'SUPPORT_EMAIL_FROM', 'SUPPORT_EMAIL_TO', 'SUPPORT_SMTP_HOST', "
+        "'SUPPORT_SMTP_PASSWORD', 'SUPPORT_SMTP_PORT', "
+        "'SUPPORT_SMTP_STARTTLS', 'SUPPORT_SMTP_USERNAME', "
+        "'SUPPORT_SMTP_USE_SSL', "
         "'STRIPE_SECRET_KEY', 'STRIPE_MONTHLY_PRICE_ID', "
         "'STRIPE_WEBHOOK_SECRET', 'TOKEN_ENCRYPTION_KEY', 'ALLOWED_USER_ID', "
         "'AI_MARKETING_STUDIO_ENV', 'PYTHON_DOTENV_DISABLED'); "
         "print(json.dumps({key: os.environ.get(key) for key in keys}))"
     )
-    command = 'source "$1"; load_development_environment "$2"; "$3" -c "$4"'
+    command = 'set -e; source "$1"; load_development_environment "$2"; "$3" -c "$4"'
     inherited_environment = {
         "PATH": os.environ.get("PATH", ""),
         "HOME": str(Path.home()),
@@ -86,6 +91,14 @@ def test_development_launcher_discards_inherited_production_configuration(tmp_pa
         "HEYGEN_API_KEY": "production-heygen-key",
         "HEYGEN_WEBHOOK_SECRET": "production-heygen-webhook-secret",
         "HEYGEN_BUSINESS_ALLOWANCES": '{"production-business":{}}',
+        "SUPPORT_EMAIL_FROM": "synthetic-support-from",
+        "SUPPORT_EMAIL_TO": "synthetic-support-to",
+        "SUPPORT_SMTP_HOST": "synthetic-support-smtp",
+        "SUPPORT_SMTP_PASSWORD": "synthetic-support-smtp-password",
+        "SUPPORT_SMTP_PORT": "587",
+        "SUPPORT_SMTP_STARTTLS": "1",
+        "SUPPORT_SMTP_USERNAME": "synthetic-support-smtp-user",
+        "SUPPORT_SMTP_USE_SSL": "1",
         "STRIPE_SECRET_KEY": "production-stripe-key",
         "STRIPE_MONTHLY_PRICE_ID": "production-stripe-price",
         "STRIPE_WEBHOOK_SECRET": "production-stripe-webhook-secret",
@@ -134,6 +147,14 @@ def test_development_launcher_discards_inherited_production_configuration(tmp_pa
         "HEYGEN_API_KEY": None,
         "HEYGEN_WEBHOOK_SECRET": None,
         "HEYGEN_BUSINESS_ALLOWANCES": None,
+        "SUPPORT_EMAIL_FROM": None,
+        "SUPPORT_EMAIL_TO": None,
+        "SUPPORT_SMTP_HOST": None,
+        "SUPPORT_SMTP_PASSWORD": None,
+        "SUPPORT_SMTP_PORT": None,
+        "SUPPORT_SMTP_STARTTLS": None,
+        "SUPPORT_SMTP_USERNAME": None,
+        "SUPPORT_SMTP_USE_SSL": None,
         "STRIPE_SECRET_KEY": None,
         "STRIPE_MONTHLY_PRICE_ID": None,
         "STRIPE_WEBHOOK_SECRET": None,

@@ -79,6 +79,10 @@ npm test -- --no-file-parallelism
 npm run build
 ```
 
+The workflow supplies non-production Supabase placeholders only to the frontend
+unit-test step. They are not credentials. The Vitest setup blocks unstubbed
+`fetch` calls; tests that need HTTP behavior must stub `fetch` explicitly.
+
 ## Branch protection
 
 When configuring branch protection or a ruleset for `develop` and `main`, make
@@ -93,3 +97,22 @@ and cancels superseded runs for the same branch or pull request. PostgreSQL
 tests run against a new local cluster with TCP disabled. No CI secrets or
 deployment jobs are configured. GitHub-hosted execution is still required to
 verify runner package availability and the hosted workflow itself.
+
+## Production deployment hardening
+
+The Netlify settings reviewed for AMS-003 show `main` as the production branch,
+production deploys enabled through Git, CLI, MCP, and API methods, public deploy
+logs, and approval required for untrusted pull-request deploys. These are
+external settings; this repository does not change them.
+
+Before production releases:
+
+- Restrict production deploy permissions and methods to the minimum required;
+  disable CLI, MCP, or API production deployment where they are not needed.
+- Make deploy logs private where supported. Avoid printing environment values
+  or credentials in build output, and rotate any credential exposed in logs.
+- Protect `main` with pull-request review and require both `Backend` and
+  `Frontend` GitHub Actions checks to pass before merging.
+- Confirm production publishing is gated on those successful checks; the CI
+  workflow validates changes but does not deploy. Keep production credentials
+  out of preview contexts and retain approval for untrusted fork previews.
