@@ -344,3 +344,29 @@ Tests override sessions with isolated in-memory databases and mock external
 publishing calls. The explicit database URL prevents loading a remote database URL
 from `.env`. From `frontend`, run `npm run build` for the production TypeScript/Vite
 build.
+
+### PostgreSQL integration tests
+
+The PostgreSQL-specific tests are opt-in. Their fixture creates a new PostgreSQL
+cluster under a unique `/tmp/ams-pg-*` directory for each test, binds only a
+private Unix socket in that directory, and disables TCP listeners. Alembic receives
+an explicit URL for that cluster with dotenv loading disabled. The fixture never
+uses the application database, a running local PostgreSQL server, or hosted
+Supabase. It stops and removes only the temporary cluster it created.
+
+Use matching local PostgreSQL binaries (same major version for `initdb`, `pg_ctl`,
+and `postgres`) and point `PG_BIN_DIR` at their `bin` directory. From `backend`:
+
+```bash
+env -u PGHOST -u PGHOSTADDR -u PGPORT -u PGUSER -u PGPASSWORD \
+  -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
+  RUN_ISOLATED_POSTGRES=1 \
+  PG_BIN_DIR=/Applications/Postgres.app/Contents/Versions/15/bin \
+  ../.venv/bin/python -B -m pytest tests -q -p no:cacheprovider
+```
+
+Replace `PG_BIN_DIR` only with the binary directory of a local PostgreSQL
+installation. Do not pass a database URL to these tests. The migration test starts
+from a fresh cluster, migrates to the tenant-foundation revision, inserts legacy
+rows, upgrades to `head`, downgrades to that revision, and upgrades to `head`
+again.
